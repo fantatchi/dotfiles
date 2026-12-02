@@ -83,8 +83,9 @@ for p in /proc/[0-9]*; do
       echo "muse-run: local interactive $comm in $projdir" >&2; exit 75 ;;
   esac
 done
-session="muse-$project"
-if tmux has-session -t "$session" 2>/dev/null; then
+# tmux replaces . and : in session names with _, and -t treats . as a window/pane separator
+session="muse-${project//[.:]/_}"
+if tmux has-session -t "=$session" 2>/dev/null; then
   echo "muse-run: session $session already running" >&2; exit 75
 fi
 # fast lock pre-check (inner re-checks under the held lock)
@@ -95,4 +96,4 @@ self="$(readlink -f "$0")"
 tmux new-session -d -s "$session" -c "$projdir" \
   "bash '$self' --inner '$agent' '$project' '$prompt_abs'; echo '[muse-run session end]'; sleep 5"
 echo "started: session=$session agent=$agent project=$project"
-echo "attach: tmux attach -t $session"
+echo "attach: tmux attach -t =$session"
