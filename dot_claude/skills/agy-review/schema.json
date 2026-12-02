@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+          "angle": { "type": "string", "enum": ["caller", "sibling", "spec", "test", "other"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "title": { "type": "string" },
+          "what_happens": { "type": "string" },
+          "evidence": { "type": "string" }
+        },
+        "required": ["severity", "angle", "file", "line", "title", "what_happens", "evidence"]
+      }
+    },
+    "denied_actions": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "required": ["summary", "findings", "denied_actions"]
+}

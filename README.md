@@ -166,6 +166,7 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 | `/obsidian-log` | 作業ログを Obsidian に記録（自動記録についてはセクション参照） |
 | `/obsidian-mail` † | デイリーサマリーを Gmail SMTP でメール送信（日報・週報。`/obsidian-mail daily\|weekly [YYYY-MM-DD]` で明示呼び出し、または火〜土 8:00 / 月 8:00 のローカル routine 経由） |
 | `/obsidian-resource` † | 調査メモ・参考リンク・ブログドラフトを Obsidian Vault に保存（`/obsidian-resource auto` でセッション内容から自動ドラフト化） |
+| `/agy-review` | Antigravity CLI（`agy -p`）の Gemini に、差分の外との整合（呼び出し元・同じ処理を持つ別箇所・PR / Issue の仕様・テスト）を読取専用でレビューさせ、Claude が裏取りして提示する。`/codex:adversarial-review`（差分そのもの）とは別の角度。会社リポジトリは送る前に毎回確認（手動専用） |
 | `/pr-review` | GitHub PR の URL または番号を渡すと、ブランチ切替・最新化、既存レビュー・discussion コメント取得、3-5 体のペルソナ並列レビュー、メインでの実コード裏取り、`.claude/reviews/pr-{NNN}-{branch-key}-{YYYY-MM-DD}.md` への所見草稿出力までを一気通貫で実施。投稿はしない（草稿のみ）。公式 `/code-review ultra` と棲み分け（本スキル=ローカル草稿・ペルソナ並列・MEMORY 運用ルール遵守、公式=inline 投稿）。投稿要否判断が残る所見はそのリポジトリの `.claude/tasks.md` への起票を提案（起票自体は `/context-save` の担当） |
 | `/session-review` † | セッション振り返り（CLAUDE.md への知見の追記・スキルの洗練）。権限レビューと判断メモ圧縮は 2026-11-11 に外した |
 | `/session-save` | 作業ログ記録とコンテキスト保存をまとめて実行する（アウトプット提案は 2026-11-06 に撤去。リソース化は手動の `/obsidian-resource`） |
