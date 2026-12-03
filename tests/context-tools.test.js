@@ -1,0 +1,164 @@
+// Linux: node --test tests/context-tools.test.js
+// context-tools.js（完了 entry の退避と、注入用の抜粋）を一時ディレクトリの fixture で確かめる。
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const script = path.resolve(__dirname, '../dot_claude/scripts/context-tools.js');
+const TODAY = '2026-12-03';
+
+function project(t, wip, { eol = '\n', bom = false } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'context-tools-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, '.claude'));
+  const lines = ['---', 'updated: 2026-12-03T10:00:00', '---', '', '## 概要', '', 'x', '',
+    '## 進行中の作業', '', ...wip, '', '## 判断メモ', '', '- 残す判断', ''];
+  const ctx = path.join(root, '.claude', 'context.md');
+  fs.writeFileSync(ctx, (bom ? '﻿' : '') + lines.join(eol));
+  const arc = path.join(root, '.claude', 'context-archive.md');
+  const run = (...extra) => {
+    const r = spawnSync('node', [script, 'archive', root, '--today', TODAY, ...extra], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  return { ctx, arc, run, read: f => fs.readFileSync(f, 'utf8') };
+}
+
+// 最低 3 件の保護に掛からないよう、新しい未完了 entry を 3 件先頭に置く
+const fresh = ['- 2026-12-03（作業中）: a', '- 2026-12-03: b', '- 2026-12-02（作業中）: c'];
+
+test('前日以前の完了 entry を原文のまま退避し、当日・未完了は残す', t => {
+  const p = project(t, [...fresh,
+    '- 2026-12-03（完了）: 当日の完了',
+    '- 2026-12-01（Claude・記事の公開、完了）: 公開した',
+    '  - 子の行も一緒に移る',
+    '- 2026-11-30（未完了）: まだ',
+    '- 2026-11-28（完了）: 残: なし',
+    '- 2026-11-27（終了）: 終わった']);
+  const r = p.run();
+  assert.equal(r.moved, 3);
+  assert.equal(r.stubbed, 0);
+  const ctx = p.read(p.ctx);
+  assert.match(ctx, /当日の完了/);
+  assert.match(ctx, /未完了/);
+  assert.doesNotMatch(ctx, /公開した|子の行|残: なし|終わった/);
+  assert.match(ctx, /## 判断メモ\n\n- 残す判断/);
+  const arc = p.read(p.arc);
+  assert.match(arc, /<!-- archive-anchor -->\n- 2026-12-01（Claude・記事の公開、完了）: 公開した\n  - 子の行も一緒に移る\n- 2026-11-28/);
+  assert.equal(r.old_not_moved, 2); // 12-02 の作業中、11-30 の未完了
+});
+
+test('未消化の「残:」がある entry は退避し、context.md に残だけを 1 行で置く', t => {
+  const long = 'あ'.repeat(200);
+  const p = project(t, [...fresh,
+    '- 2026-11-29（完了）: 公開した。残: 実画面は未確認（詳細: log.md）',
+    '- 2026-11-28（完了）: 本文', '  - 残: ' + long]);
+  const r = p.run();
+  assert.equal(r.moved, 2);
+  assert.equal(r.stubbed, 2);
+  const ctx = p.read(p.ctx);
+  assert.match(ctx, /^- 2026-11-29（退避済み）: 残: 実画面は未確認$/m);
+  assert.match(ctx, new RegExp('^- 2026-11-28（退避済み）: 残: ' + 'あ'.repeat(150) + '…$', 'm'));
+  assert.match(p.read(p.arc), /公開した。残: 実画面は未確認（詳細: log.md）/);
+  // 置いた 1 行は、日付が古くなっても次回以降に動かさない
+  const again = spawnSync('node', [script, 'archive', path.dirname(path.dirname(p.ctx)), '--today', '2027-03-01'], { encoding: 'utf8' });
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(p.read(p.ctx), /2026-11-29（退避済み）/);
+  assert.equal(JSON.parse(again.stdout).stubs_total, 2);
+});
+
+test('完了マークが無くても 30 日を超えた entry は退避する', t => {
+  const p = project(t, [...fresh, '- 2026-11-03（夜）: 30 日ちょうど', '- 2026-11-02: 31 日前', '- 2026-10-01（未完了）: 古い未完了']);
+  const r = p.run();
+  assert.equal(r.moved, 2);
+  const ctx = p.read(p.ctx);
+  assert.match(ctx, /30 日ちょうど/);
+  assert.doesNotMatch(ctx, /31 日前|古い未完了/);
+});
+
+test('新しい順に 3 件は完了でも残す', t => {
+  const p = project(t, ['- 2026-12-01（完了）: 一', '- 2026-11-30（完了）: 二', '- 2026-11-29（完了）: 三', '- 2026-11-28（完了）: 四']);
+  const r = p.run();
+  assert.equal(r.moved, 1);
+  assert.match(p.read(p.ctx), /一[\s\S]*二[\s\S]*三/);
+  assert.match(p.read(p.arc), /四/);
+});
+
+test('日付のない行と空行は残し、空行の連続は 1 行に畳む', t => {
+  const p = project(t, [...fresh, '', '- 2026-11-20（完了）: 移る', '', '- （11/16 以前はローテーションで削除）']);
+  p.run();
+  const ctx = p.read(p.ctx);
+  assert.match(ctx, /- 2026-12-02（作業中）: c\n\n- （11\/16 以前はローテーションで削除）/);
+});
+
+test('2 回目は前置き追記になり、同じ entry を二重に移さない', t => {
+  const p = project(t, [...fresh, '- 2026-11-20（完了）: 古い']);
+  p.run();
+  fs.writeFileSync(p.ctx, p.read(p.ctx).replace('- 2026-12-02（作業中）: c', '- 2026-12-02（作業中）: c\n- 2026-11-25（完了）: 新しい'));
+  assert.equal(p.run().moved, 1);
+  assert.equal(p.run().moved, 0);
+  const arc = p.read(p.arc);
+  assert.ok(arc.indexOf('新しい') < arc.indexOf('古い'));
+  assert.equal(arc.match(/古い/g).length, 1);
+});
+
+test('--dry-run は件数だけ返し、ファイルを書かない', t => {
+  const p = project(t, [...fresh, '- 2026-11-20（完了）: 移る']);
+  const before = p.read(p.ctx);
+  const r = p.run('--dry-run');
+  assert.equal(r.moved, 1);
+  assert.ok(r.bytes_after < r.bytes_before);
+  assert.equal(p.read(p.ctx), before);
+  assert.equal(fs.existsSync(p.arc), false);
+});
+
+test('CRLF・BOM 付きの context.md は形式を保ったまま書き戻す', t => {
+  const p = project(t, [...fresh, '- 2026-11-20（完了）: 移る'], { eol: '\r\n', bom: true });
+  assert.equal(p.run().moved, 1);
+  const ctx = p.read(p.ctx);
+  assert.ok(ctx.startsWith('﻿'));
+  assert.doesNotMatch(ctx.replace(/\r\n/g, ''), /\n/);
+  assert.match(p.read(p.arc), /\r\n- 2026-11-20（完了）: 移る\r\n/);
+});
+
+test('退避先のアンカーが消されていたら何も書かずに失敗する', t => {
+  const p = project(t, [...fresh, '- 2026-11-20（完了）: 移る']);
+  fs.writeFileSync(p.arc, '# 手で書き換えた\n');
+  const before = p.read(p.ctx);
+  const r = spawnSync('node', [script, 'archive', path.dirname(path.dirname(p.ctx)), '--today', TODAY], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /archive-anchor/);
+  assert.equal(p.read(p.ctx), before);
+});
+
+function excerpt(t, text, section, max) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'context-tools-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const f = path.join(dir, 'context.md');
+  fs.writeFileSync(f, text);
+  const r = spawnSync('node', [script, 'excerpt', f, section, String(max)], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout;
+}
+
+test('excerpt は entry 単位で上限まで出し、残りの件数を示す', t => {
+  const out = excerpt(t, '## 進行中の作業\n\n- 一二三\n  - 子\n- 四五六\n- 七八九\n## 次\n', '進行中の作業', 17);
+  assert.equal(out, '- 一二三\n  - 子\n- 四五六\n（ほか 1 件。全文は .claude/context.md）\n');
+});
+
+test('excerpt は判断メモの太字見出しと ### 見出しも 1 件と数える', t => {
+  const out = excerpt(t, '## 判断メモ\n**A**（12-01）: あ\n続き\n### B\nい\n', '判断メモ', 18);
+  assert.equal(out, '**A**（12-01）: あ\n続き\n（ほか 1 件。全文は .claude/context.md）\n');
+});
+
+test('excerpt は先頭 1 件だけで上限を超えたらその entry を上限で切る', t => {
+  const out = excerpt(t, '## 進行中の作業\n- あいうえおかきくけこ\n- 次\n', '進行中の作業', 5);
+  assert.equal(out, '- あいう…\n（ほか 1 件。全文は .claude/context.md）\n');
+});
+
+test('excerpt はセクションが無ければ何も出さない', t => {
+  assert.equal(excerpt(t, '## 別\n- x\n', '判断メモ', 100), '');
+});
