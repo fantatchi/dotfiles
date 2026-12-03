@@ -19,6 +19,12 @@ set -uo pipefail
 export LC_ALL=C.UTF-8
 
 MAX_CHARS=5800
+# セクションごとの上限（字）。進行中の作業が太くても判断メモが押し出されないようにする（2026-12-03）。
+# 合計は MAX_CHARS に収まる見込みの値で、MAX_CHARS の一括打ち切りは保険として残す。
+NEXT_CHARS=1200
+WIP_CHARS=2000
+DECISION_CHARS=1500
+TOOLS="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/context-tools.js"
 
 SOURCE=""
 if STDIN_JSON=$(cat); then
@@ -57,6 +63,16 @@ section() {
     ' | sed -e '/./,$!d'
 }
 
+# セクションを entry 単位で上限まで出す（context-tools.js excerpt）。node が無い・失敗したら section の全文に戻す
+excerpt() {
+    local out
+    if command -v node >/dev/null 2>&1 && [ -f "$TOOLS" ] && out=$(node "$TOOLS" excerpt "$1" "$2" "$3" 2>/dev/null); then
+        printf '%s' "$out"
+    else
+        section "$1" "$2"
+    fi
+}
+
 # 先頭の frontmatter から key の値を出す（引用符は外す）
 frontmatter() {
     clean "$1" | awk -v key="$2" '
@@ -93,7 +109,7 @@ OUT=$(
                 echo "- 保存後のコミット: なし"
             fi
         fi
-        if [ -n "$(git -C "$WORK_ROOT" status --porcelain -- . ':!.claude/context.md' ':!.claude/tasks.md' ':!.claude/handoff.md' ':!.claude/progress.md' 2>/dev/null)" ]; then
+        if [ -n "$(git -C "$WORK_ROOT" status --porcelain -- . ':!.claude/context.md' ':!.claude/tasks.md' ':!.claude/handoff.md' ':!.claude/progress.md' ':!.claude/context-archive.md' 2>/dev/null)" ]; then
             echo "- 未コミットの変更: あり"
         else
             echo "- 未コミットの変更: なし"
@@ -121,14 +137,14 @@ OUT=$(
     fi
 
     if [ -f "$TASKS_FILE" ]; then
-        NEXT=$(section "$TASKS_FILE" "Next")
+        NEXT=$(excerpt "$TASKS_FILE" "Next" "$NEXT_CHARS")
         [ -n "$NEXT" ] && printf '\n### 次にやること（tasks.md の Next）\n%s\n' "$NEXT"
     fi
 
-    WIP=$(section "$CONTEXT_FILE" "進行中の作業")
+    WIP=$(excerpt "$CONTEXT_FILE" "進行中の作業" "$WIP_CHARS")
     [ -n "$WIP" ] && printf '\n### 進行中の作業\n%s\n' "$WIP"
 
-    DECISIONS=$(section "$CONTEXT_FILE" "判断メモ")
+    DECISIONS=$(excerpt "$CONTEXT_FILE" "判断メモ" "$DECISION_CHARS")
     [ -n "$DECISIONS" ] && printf '\n### 判断メモ\n%s\n' "$DECISIONS"
 )
 

@@ -10,7 +10,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const script = path.resolve(__dirname, '../dot_claude/scripts/executable_context-inject.sh');
 
-function workspace(t, { git = true } = {}) {
+function workspace(t, { git = true, withoutTools = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'context-inject-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const root = path.join(dir, '日本語 ws');
@@ -28,9 +28,15 @@ function workspace(t, { git = true } = {}) {
     run(['init', '-q', '--template=' + empty]);
     run(['commit', '-q', '--allow-empty', '-m', 'init']);
   }
+  // withoutTools: context-tools.js の無い場所にスクリプトだけ置き、node が使えないときの戻り先を確かめる
+  let target = script;
+  if (withoutTools) {
+    const alone = path.join(dir, 'alone'); fs.mkdirSync(alone);
+    target = path.join(alone, 'context-inject.sh'); fs.copyFileSync(script, target);
+  }
   const write = (name, text) => fs.writeFileSync(path.join(root, '.claude', name), text);
   const inject = (source = 'startup') => {
-    const r = spawnSync('bash', [script], { cwd: root, env, input: JSON.stringify({ source }), encoding: 'utf8' });
+    const r = spawnSync('bash', [target], { cwd: root, env, input: JSON.stringify({ source }), encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     return r.stdout;
   };
@@ -72,8 +78,19 @@ test('未解決が なし だけなら「未解決: なし」と出す', t => {
   assert.match(ws.inject(), /- 未解決: なし/);
 });
 
-test('上限を超えても git 変化と引き継ぎメモは残り、文字単位で打ち切る', t => {
+test('進行中の作業が太くても、セクションごとの上限で判断メモまで出す', t => {
   const ws = workspace(t);
+  const wip = Array.from({ length: 200 }, (_, i) => `- 2026-11-${String(i % 28 + 1).padStart(2, '0')}: 作業 ${i} あいうえおかきくけこ`).join('\n');
+  ws.write('context.md', `---\nupdated: 2000-01-01T00:00:00\n---\n\n## 進行中の作業\n${wip}\n\n## 判断メモ\n- 判断B\n`);
+  const out = ws.inject();
+  assert.match(out, /- 2026-11-01: 作業 0 /);
+  assert.match(out, /（ほか \d+ 件。全文は \.claude\/context\.md）/);
+  assert.match(out, /### 判断メモ\n- 判断B/);
+  assert.doesNotMatch(out, /字で打ち切り/);
+});
+
+test('context-tools.js が使えなければ全文に戻り、全体の上限で文字単位に打ち切る', t => {
+  const ws = workspace(t, { withoutTools: true });
   ws.write('context.md', context(Array.from({ length: 400 }, (_, i) => `- 判断 ${i} あいうえお🙂かきくけこ`).join('\n')));
   ws.write('handoff.md', claudeHandoff);
   const out = ws.inject();

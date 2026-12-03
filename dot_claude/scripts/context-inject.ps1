@@ -9,6 +9,13 @@ $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
 
 $maxChars = 5800
+# セクションごとの上限（字）。値と意図は context-inject.sh を参照
+$nextChars = 1200
+$wipChars = 2000
+$decisionChars = 1500
+$scriptDir = $PSScriptRoot
+if (-not $scriptDir) { $scriptDir = Join-Path $env:USERPROFILE '.claude\scripts' }
+$tools = Join-Path $scriptDir 'context-tools.js'
 
 $source = ''
 try {
@@ -52,6 +59,15 @@ function Get-Section([string]$file, [string]$name) {
     return ($buf -join "`n").Trim("`r", "`n", ' ')
 }
 
+# セクションを entry 単位で上限まで返す（context-tools.js excerpt）。node が無い・失敗したら Get-Section の全文に戻す
+function Get-Excerpt([string]$file, [string]$name, [int]$max) {
+    if ((Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $tools)) {
+        $r = @(& node $tools excerpt $file $name $max 2>$null)
+        if ($LASTEXITCODE -eq 0) { return ($r -join "`n").Trim("`r", "`n", ' ') }
+    }
+    return Get-Section $file $name
+}
+
 # 先頭行が --- の frontmatter から key の値を返す（引用符は外す。値が空なら空文字）
 function Get-Frontmatter([string]$file, [string]$key) {
     $lines = @(Get-Content -LiteralPath $file -Encoding UTF8)
@@ -93,7 +109,7 @@ if (-not $inGit) {
             }
         } catch {}
     }
-    if (& git -C $workRoot status --porcelain -- . ':!.claude/context.md' ':!.claude/tasks.md' ':!.claude/handoff.md' ':!.claude/progress.md' 2>$null) {
+    if (& git -C $workRoot status --porcelain -- . ':!.claude/context.md' ':!.claude/tasks.md' ':!.claude/handoff.md' ':!.claude/progress.md' ':!.claude/context-archive.md' 2>$null) {
         [void]$sb.AppendLine('- 未コミットの変更: あり')
     } else {
         [void]$sb.AppendLine('- 未コミットの変更: なし')
@@ -127,12 +143,12 @@ if (Test-Path -LiteralPath $handoffFile) {
 }
 
 if (Test-Path -LiteralPath $tasksFile) {
-    $next = Get-Section $tasksFile 'Next'
+    $next = Get-Excerpt $tasksFile 'Next' $nextChars
     if ($next) { [void]$sb.AppendLine("`n### 次にやること（tasks.md の Next）`n$next") }
 }
-$wip = Get-Section $contextFile '進行中の作業'
+$wip = Get-Excerpt $contextFile '進行中の作業' $wipChars
 if ($wip) { [void]$sb.AppendLine("`n### 進行中の作業`n$wip") }
-$decisions = Get-Section $contextFile '判断メモ'
+$decisions = Get-Excerpt $contextFile '判断メモ' $decisionChars
 if ($decisions) { [void]$sb.AppendLine("`n### 判断メモ`n$decisions") }
 
 $out = $sb.ToString().TrimEnd()
