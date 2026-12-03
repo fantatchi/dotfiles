@@ -1,6 +1,6 @@
 ---
 name: japanese-article-style
-description: 'Rules specific to this user for Japanese first-person articles: experience reports, blog posts, tech notes about what the author actually tried, and Obsidian resource notes. Covers who the narrator is (the user, not Claude), replacing the user''s in-house tool names with reader-facing words, stating the scope of each observation, keeping verified / inferred / unverified facts apart, and paragraph formatting. Use when writing, drafting, or rewriting a Japanese article, blog post, or note that reports the author''s own experience. For documents that build an argument (book chapters, specifications, design docs), use japanese-doc-style instead.'
+description: 'Rules specific to this user for Japanese first-person articles: experience reports, blog posts, tech notes about what the author actually tried, and Obsidian resource notes. Covers who the narrator is (the user, not Claude), replacing the user''s in-house tool names with reader-facing words, stating the scope of each observation, keeping verified / inferred / unverified facts apart, and paragraph formatting, plus a post-draft revision pass for readability (splitting long sentences, clarifying who did what, plain verbs instead of metaphors and calques) that preserves meaning. Use when writing, drafting, rewriting, proofreading, or polishing (推敲・読みやすくする) a Japanese article, blog post, or note that reports the author''s own experience. For documents that build an argument (book chapters, specifications, design docs), use japanese-doc-style instead.'
 ---
 
 # 日本語記事の文章規範（体験記・ブログ）
@@ -36,6 +36,10 @@ Claude が助かった／うまくやった話を書かない。読者が知り�
 
 一文ごとの改行はしない。段落として書き、空行で段落を区切る（`japanese-doc-style` との最大の違い）。
 
-## 書き上げたら点検する
+## 書き上げたら推敲する
 
-書き手がユーザーで一貫しているか。読者の知らない内輪の名前が残っていないか。この 2 点は構造や文体が整っていても素通りするので、独立して確認する（実際に書き手が Claude になった稿と、スキル名をそのまま使った稿の 2 回、全面書き直しになった）。
+まず、書き手がユーザーで一貫しているか、読者の知らない内輪の名前が残っていないかを見る。この 2 点は構造や文体が整っていても素通りするので、独立して確認する（実際に書き手が Claude になった稿と、スキル名をそのまま使った稿の 2 回、全面書き直しになった）。
+
+次に `references/revise.md` を読み、その手順で推敲する（長い文の分割・主語と述語・比喩動詞・直訳語・間を作るだけの読点など。意味を変えない条件つき）。既存の記事を推敲だけしてほしいと頼まれたときも同じ手順で進める。
+
+revise.md は執筆中には読まない。書き上げてから当てる。執筆時に文章の一般論を足すと AI 臭が増え（2026-10-01）、書き上げた後の推敲としてなら読みやすさが上がった（2026-12-03。どちらも `~/.claude/skills/japanese-article-style-workspace/RESULTS.md`）。
