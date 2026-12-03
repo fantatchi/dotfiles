@@ -138,7 +138,7 @@ Claude Code の `settings.json`・有効化済みプラグイン・このリポ�
 | イベント | hook | 役割 |
 |---------|------|------|
 | SessionStart | `gtd-digest` | 捕捉箱のチェック済み行を 1 日 1 回 Done へ移す |
-| SessionStart | `context-inject` | `.claude/tasks.md` の Next・進行中の作業・判断メモ・handoff の要点を注入 |
+| SessionStart | `context-inject` | `.claude/tasks.md` の Next・進行中の作業・判断メモ・handoff の要点を、セクションごとの上限つきで注入 |
 | UserPromptSubmit | `context-save-reminder` / `claude-md-audit-reminder` / `chezmoi-drift-reminder` | 保存・週次点検・chezmoi のドリフトを知らせる |
 | PostToolUse | `context-save-git-trigger` | `git commit`・`gh pr create` の後に `context-save` の実行を促す（対象リポジトリに `.claude/context.md` があり、直近 15 分に保存しておらず、commit は 120 秒以内のものに限る） |
 | Notification | `notification-hook` | 「確認が必要です」のデスクトップ通知（WSL は PowerShell 経由の BurntToast、macOS は osascript、Linux は notify-send） |
@@ -152,7 +152,7 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 | `/baseline-ui` † | Tailwind プロジェクトの UI ベースライン検証（アニメーション時間・タイポスケール・アクセシビリティ） |
 | `/cloud-solution-architect` † | Azure Architecture Center ベストプラクティスに基づくクラウドアーキテクト・ロール変換 |
 | `/context-load` † | `.claude/context.md` からコンテキストを復帰、同じプロジェクトの `.claude/tasks.md` の Next / Someday と `.claude/handoff.md`（他エージェントからの引き継ぎ）も提示 |
-| `/context-save` | プロジェクトの作業状態を `.claude/context.md` に保存（進行中の完了 entry は 14 日ローテ + 完了 entry を 300 字以内へ圧縮 + 20KB 注意 / 40KB 警告の 2 段サイズアラート）、次アクションを `tasks.md` の `## Next` に吸い上げ、`.claude/handoff.md` に Claude ↔ Codex の引き継ぎメモを書き出し |
+| `/context-save` | プロジェクトの作業状態を `.claude/context.md` に保存（進行中の作業の完了 entry と 30 日超の entry を `context-tools.js` で `.claude/context-archive.md` へ原文のまま退避 + 20KB 注意 / 40KB 警告の 2 段サイズアラート）、次アクションを `tasks.md` の `## Next` に吸い上げ、`.claude/handoff.md` に Claude ↔ Codex の引き継ぎメモを書き出し |
 | `/eli5` † | 難解な概念・未知のコードベースを「大きな図と最小の言葉」だけの自己完結 HTML に変換し、scratchpad へ保存して `wslview` でブラウザ表示。外部リソース参照ゼロ・ブロック 3〜7 個・全体 300 字程度の制約付き。使い捨ての理解用で、残す文書は `/spec-writer` の担当 |
 | `/gtd-list` † | `~/ObsidianVault/00_meta/tasks.md` からタスクを表示 |
 | `/harness-audit` † | 週次点検: CLAUDE.md 監査（claude-md-improver に委譲）・memory の陳腐化・スキルの利用実績（`scripts/skill-usage.js` と Vault の台帳 `00_meta/skill-usage.json`）・判断メモ圧縮（自動適用。外したエントリは作業ログへ退避）。`/harness-audit memo` で判断メモ圧縮だけ。週次の通知は `claude-md-audit-reminder` hook が出す（Codex 側 `~/.agents/skills/` には判断メモ圧縮だけのミラーあり） |
