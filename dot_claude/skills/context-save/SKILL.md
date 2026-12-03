@@ -2,7 +2,7 @@
 name: context-save
 description: 'プロジェクトの作業状態を `.claude/context.md` に保存し、次回セッションで復帰可能にする。あわせて `.claude/tasks.md`（作業キュー）へ次アクションを保存し、`.claude/handoff.md`（他エージェントへの引き継ぎメモ）を書き出す。セッション終了時・作業の区切り・Claude と Codex 間のハンドオフで使う。UserPromptSubmit hook からの自律実行を許可している（理由は本文）。作業ログ記録まで含めて保存するなら本スキルを内包する `/session-save` を使う。'
 disable-model-invocation: false
-allowed-tools: Read, Write, Edit, Glob, Bash(git:*), Bash(echo:*), Bash(mkdir:*), Bash(basename:*), Bash(date:*), Bash(pwd), Bash(chezmoi source-path), Bash(node:*)
+allowed-tools: Read, Write, Edit, Glob, Bash(git:*), Bash(echo:*), Bash(mkdir:*), Bash(basename:*), Bash(date:*), Bash(pwd), Bash(chezmoi source-path), Bash(node ~/.claude/scripts/context-tools.js archive:*)
 ---
 
 # コンテキスト保存
@@ -41,7 +41,7 @@ context.md は Claude 専用ファイルではなく、**Codex 等の他 writer 
 書き出し先に既存ファイルがある場合、`shared/multi-writer.md` の書込みプロトコル（初回全文 Read → 既知セクション単位の Edit → 書込み直前の再 Read と競合停止 → 構造チェック）に従い、加えて:
 - **既知セクションのみ**を最新情報で更新する: `## プロジェクト概要` / `## 現在の状態` / `## 進行中の作業` / `## 判断メモ` / `## 関連リポジトリ` / `## 重要ファイル` / `## メモ`、および frontmatter の既知キー（`updated` 等）。`tags: claude-context` は新規作成時の既定値で、無くてもエラーにせず追加もしない
 - `updated` は**保存時の実時刻まで書く**（`T00:00:00` 固定にしない）。UserPromptSubmit hook `context-save-reminder` は frontmatter の `updated` 値で経過分を測るため、0 時固定だと保存直後に再発火する
-- 過去に `## 次のステップ` セクションが残っている場合は**削除**する（タスクは `.claude/tasks.md` に一本化。lossy 処理③ — 作業キューへ移した後、または反映済みを確認してから削除する）
+- 過去に `## 次のステップ` セクションが残っている場合は**削除**する（タスクは `.claude/tasks.md` に一本化。lossy 処理 1 — 作業キューへ移した後、または反映済みを確認してから削除する）
 - **同一セッションで 2 回目以降の保存は差分更新でよい**（hook 起因の自律実行 → `/session-save` の明示起動、のように複数回走るのは正常）。退避スクリプトは毎回実行してよい（当日の entry は動かさない）
 
 #### lossy 処理の明示列挙
@@ -58,15 +58,17 @@ context.md は Claude 専用ファイルではなく、**Codex 等の他 writer 
 `## 進行中の作業` は時系列で追記されて太り続けるため、context.md を書き終えた後に次を 1 回実行する（`<project-root>` はコア冒頭で決めたプロジェクトルート）。要約や削除を agent の判断でしない（2026-12-03、指示だけでは効かず ai-concierge が 69KB まで太ったため、機械的な退避に変えた）。
 
 ```sh
-node ~/.claude/scripts/context-tools.js archive <project-root>
+node ~/.claude/scripts/context-tools.js archive "<project-root>"
 ```
 
-- **移すもの**: ①日付直後の括弧に `完了` / `クローズ` / `残なし` / `終了` を含み（`未完了` / `一部完了` などは除く）、日付が今日より前の entry ②完了マークが無くても 30 日を超えた entry。原文のまま `.claude/context-archive.md` の先頭側へ移す（要約も削除もしない）。新しい順に 3 件は必ず残す。entry の境界はトップレベルの `- YYYY-MM-DD` 行（インデントされた行は直前の entry の一部）
-- **残の扱い**: 本文に未消化の `残:` がある entry は、context.md に `- YYYY-MM-DD（退避済み）: 残: …` の 1 行（150 字まで）を残す。スクリプトはこの 1 行を動かさない。残が片付いたら 1 行を消し、引き続きやる作業なら tasks.md の `## Next` へ移してから消す
-- **entry の書き方**: 完了したら日付直後の括弧に `完了` を入れる（例: `- 2026-12-03（記事の公開、完了）: …`）。マークが無い entry は 30 日経つまで context.md に残る
+コマンドは `~` を展開せずこの形のまま実行する（許可のパターンがこの書き方に合わせてある）。
+
+- **移すもの**: ①日付直後の括弧の中を `、` / `・` / `,` で区切った語のどれかが `完了` / `クローズ` / `終了` / `残なし` と完全に一致し（`終了条件を検討中`・`未クローズ`・`完了確認待ち` は完了とみなさない）、日付が今日より前の entry ②完了マークが無くても 30 日を超えた entry。原文のまま `.claude/context-archive.md` の先頭側へ移す（要約も削除もしない）。新しい順に 3 件は必ず残す。entry の境界はトップレベルの `- YYYY-MM-DD` 行から、次のトップレベルの `- ` 行か `## ` 見出しの直前まで（空行・インデントの無い行・コードブロックも entry の一部）
+- **残の扱い**: 本文に未消化の `残:` がある entry は、context.md に `- YYYY-MM-DD（退避済み）: 残: …` の 1 行（`残:` のある行の中身だけ、150 字まで）を残す。`残: なし` / `特になし` / `-` などは 1 行を作らない。スクリプトはこの 1 行を動かさない。残が片付いたら 1 行を消し、引き続きやる作業なら tasks.md の `## Next` へ移してから消す
+- **entry の書き方**: 完了したら日付直後の括弧に `完了` を入れる（例: `- 2026-12-03（記事の公開、完了）: …`）。`- 2026-12-03: 記事の公開（完了）` のように括弧が日付の直後に無いと判定されず、30 日経つまで context.md に残る。保存のたびに、このセッションで終えた既存 entry にもマークを付ける
 - **当日の entry は動かさない**ので、同一セッションで何度保存しても結果は変わらない（冪等＝何度実行しても結果が同じ）
-- **報告**: 出力の JSON（`moved` / `stubbed` / `old_not_moved` / 前後のバイト数）から `退避 N 件（残の 1 行 M 件）` と報告する。`moved` が 0 なら報告しない
-- **失敗時**: stderr が `context-tools:` で始まり終了コード 1 のときは、context.md を手で並べ替えず、エラー文をそのまま報告して保存の残りを続ける。他 writer の書き込みと重なったときも何も書かずに中止するので、もう一度実行すればよい
+- **報告**: 出力の JSON（`moved` / `stubbed` / `stubs_total` / `old_not_moved` / 前後のバイト数）から `退避 N 件（残の 1 行 M 件）` と報告する。`moved` が 0 なら報告しない。`stubs_total` が 10 件以上なら `⚠️ 退避済みの残の 1 行が N 件あります。片付いたものを消すか tasks.md へ移してください` を 1 行添える
+- **失敗時**: 終了コードが 0 以外なら（node が無い・スクリプトが未配置で `Cannot find module` になる場合も含む）、context.md を手で並べ替えず、別の方法（`node -e` など）でも試さず、エラー文をそのまま報告して保存の残りを続ける。stderr が `context-tools: context.md が処理中に更新された` のときだけ、1 回だけ再実行してよい
 - 退避先は起動時の注入にも context-load にも入らない。過去の経緯が要るときは grep で引く
 
 ### サイズアラート
@@ -168,7 +170,7 @@ topic: <この作業を 1 行で>
 
 #### 全面上書きの扱い（multi-writer プロトコルの例外）
 
-handoff.md は **1 件だけを保持する揮発ファイル**であり、`shared/multi-writer.md` の「ファイル全体の Write は新規作成時のみ」の対象外とする（全面上書きが仕様。上書きは lossy 処理だが、context.md の lossy 処理 4 つとは別枠でここに明示する）。
+handoff.md は **1 件だけを保持する揮発ファイル**であり、`shared/multi-writer.md` の「ファイル全体の Write は新規作成時のみ」の対象外とする（全面上書きが仕様。上書きは lossy 処理だが、context.md の lossy 処理とは別枠でここに明示する）。
 
 ただし相手 writer の引き継ぎを黙って消さないよう、次のガードを置く:
 

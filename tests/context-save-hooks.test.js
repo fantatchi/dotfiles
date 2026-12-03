@@ -155,6 +155,8 @@ test('rename の移動元と保存ファイルを変更対象に数えない', t
   assert.equal(hooks.hasChangeSinceSave(f.repo, f.saved), false);
   f.write('.claude/tasks.md', f.now);
   assert.equal(hooks.hasChangeSinceSave(f.repo, f.saved), false);
+  f.write('.claude/context-archive.md', f.now); // 退避スクリプトが保存の後に書く
+  assert.equal(hooks.hasChangeSinceSave(f.repo, f.saved), false);
   fs.unlinkSync(path.join(f.repo, '移動先.txt'));
   assert.equal(hooks.hasChangeSinceSave(f.repo, f.saved), true);
 });

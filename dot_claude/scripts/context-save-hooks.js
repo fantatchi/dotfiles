@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 const { execFileSync } = require('child_process');
 
-const SELF_FILES = new Set(['context.md', 'tasks.md', 'handoff.md', 'progress.md']
+const SELF_FILES = new Set(['context.md', 'tasks.md', 'handoff.md', 'progress.md', 'context-archive.md']
   .map(name => `.claude/${name}`));
 const COMMIT_FRESH_SEC = 120;
 const DEBOUNCE_MIN = 15;
