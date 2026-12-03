@@ -134,6 +134,48 @@ test('退避先のアンカーが消されていたら何も書かずに失敗�
   assert.equal(p.read(p.ctx), before);
 });
 
+test('entry 内の空行・インデントの無い行・コードブロックも entry と一緒に移る', t => {
+  const p = project(t, [...fresh,
+    '- 2026-11-20（完了）: 本体', '  - 子1', '', '  - 子2（空行の後）', '続きの段落', '```', '- 2026-10-01 フェンス内の行', '```',
+    '', '- （11/16 以前の注記）']);
+  const r = p.run();
+  assert.equal(r.moved, 1);
+  const ctx = p.read(p.ctx);
+  assert.doesNotMatch(ctx, /子1|子2|続きの段落|フェンス内|```/);
+  assert.match(ctx, /- 2026-12-02（作業中）: c\n\n- （11\/16 以前の注記）/);
+  assert.match(p.read(p.arc), /- 2026-11-20（完了）: 本体\n  - 子1\n\n  - 子2（空行の後）\n続きの段落\n```\n- 2026-10-01 フェンス内の行\n```\n/);
+});
+
+test('完了は括弧内を区切った語との完全一致で判定し、否定・予定の語や入れ子の括弧を取り違えない', t => {
+  const p = project(t, [...fresh,
+    '- 2026-11-20（完了・v4 再レビュー）: 移る1',
+    '- 2026-11-20（Claude・バッチ 3（コラム 11 本）、完了）: 移る2',
+    '- 2026-11-20（夕方・終了）: 移る3',
+    '- 2026-11-20（終了条件を検討中）: 残る1',
+    '- 2026-11-20（未クローズ）: 残る2',
+    '- 2026-11-20（完了確認待ち）: 残る3']);
+  assert.equal(p.run().moved, 3);
+  const ctx = p.read(p.ctx);
+  assert.doesNotMatch(ctx, /移る/);
+  assert.match(ctx, /残る1[\s\S]*残る2[\s\S]*残る3/);
+});
+
+test('「残: 特になし」などは退避済みの 1 行を作らず、1 行には「残:」のある行だけを入れる', t => {
+  const p = project(t, [...fresh,
+    '- 2026-11-20（完了）: a 残: 特になし', '- 2026-11-19（完了）: b', '  - 残: -',
+    '- 2026-11-18（完了）: c', '  - 残: 実機確認', '  - 参考: commit abc123']);
+  const r = p.run();
+  assert.equal(r.moved, 3);
+  assert.equal(r.stubbed, 1);
+  assert.match(p.read(p.ctx), /^- 2026-11-18（退避済み）: 残: 実機確認$/m);
+});
+
+test('残す entry の中の連続した空行は畳まない', t => {
+  const p = project(t, ['- 2026-12-03: a', '  ```', '  x', '', '', '  y', '  ```', ...fresh.slice(1), '- 2026-11-20（完了）: 移る']);
+  p.run();
+  assert.match(p.read(p.ctx), /  x\n\n\n  y/);
+});
+
 function excerpt(t, text, section, max) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'context-tools-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -157,6 +199,11 @@ test('excerpt は判断メモの太字見出しと ### 見出しも 1 件と数�
 test('excerpt は先頭 1 件だけで上限を超えたらその entry を上限で切る', t => {
   const out = excerpt(t, '## 進行中の作業\n- あいうえおかきくけこ\n- 次\n', '進行中の作業', 5);
   assert.equal(out, '- あいう…\n（ほか 1 件。全文は .claude/context.md）\n');
+});
+
+test('excerpt は 1 件しかない entry を切ったときも全文の場所を示す', t => {
+  const out = excerpt(t, '## 判断メモ\n' + 'あ'.repeat(30) + '\n', '判断メモ', 10);
+  assert.equal(out, 'あ'.repeat(10) + '…\n（以下略。全文は .claude/context.md）\n');
 });
 
 test('excerpt はセクションが無ければ何も出さない', t => {

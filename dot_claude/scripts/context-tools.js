@@ -9,8 +9,8 @@
 //   node context-tools.js excerpt <file> <section> <max-chars>
 //     `## <section>` を entry 単位で先頭から上限字数まで出す。context-inject.{sh,ps1} が呼ぶ。
 //
-// entry の境界は context-save スキルの定義と同じ: トップレベルの `- YYYY-MM-DD` 行から、
-// 次のトップレベル行または `## ` 見出しの直前まで（インデントされた行は直前の entry の一部）。
+// entry の境界は context-save スキルの定義と同じ: トップレベルの `- YYYY-MM-DD` 行から、次のトップレベルの
+// `- ` 行または `## ` 見出しの直前まで（空行・インデントの無い行・コードブロックも entry の一部）。
 // 字数はコードポイント単位で数える（context-inject.sh の ${#OUT} と揃える）。
 
 'use strict';
@@ -20,9 +20,11 @@ const path = require('node:path');
 const WIP = '進行中の作業';
 const ARCHIVE_NAME = 'context-archive.md';
 const ANCHOR = '<!-- archive-anchor -->';
-const DONE = /完了|クローズ|残なし|終了/;
-const NOT_DONE = /未完了|一部完了|完了待ち|完了予定/;
-const OPEN_REST = /残[:：]\s*(?!なし)\S/;
+// 完了の判定は、日付直後の括弧の中を「、」「・」「,」で区切った語のどれかが、これらと完全に一致したときだけ。
+// 「終了条件を検討中」「未クローズ」「完了確認待ち」のような語は完了とみなさない（2026-12-03 のレビュー）
+const DONE_WORDS = new Set(['完了', 'クローズ', '終了', '残なし']);
+// 「残:」の後ろがこれらだけなら未消化なしとみなす
+const EMPTY_REST = /^(なし|無し|特になし|特に無し|ない|無い|-|ー|—)\s*[。.]?$/;
 const KEEP_MIN = 3;
 const MAX_AGE_DAYS = 30;
 const STUB = '退避済み';
@@ -61,40 +63,65 @@ function localToday() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-// 進行中の作業の本文を、日付付き entry とそれ以外の行に分ける
+// 進行中の作業の本文を、日付付き entry とそれ以外の行に分ける。
+// entry は `- YYYY-MM-DD` 行から、次のトップレベルの `- ` 行か本文の終わりまで（空行・インデントの無い行・
+// コードブロックも含む）。コードブロックの中の `- ` 行は境界にしない。entry 末尾の空行は entry から外す。
 function parseEntries(body) {
   const items = [];
+  let fence = false;
   for (const line of body) {
-    const m = line.match(/^- (\d{4}-\d{2}-\d{2})/);
-    const cont = items.length && items[items.length - 1].date && /^[ \t]+\S/.test(line);
-    if (m) items.push({ date: m[1], lines: [line] });
-    else if (cont) items[items.length - 1].lines.push(line);
+    const top = !fence && line.startsWith('- ');
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    const m = top && line.match(/^- (\d{4}-\d{2}-\d{2})/);
+    if (top) items.push({ date: m ? m[1] : null, lines: [line] });
+    else if (items.length) items[items.length - 1].lines.push(line);
     else items.push({ date: null, lines: [line] });
   }
-  return items;
+  // 末尾の空行を独立させる（退避するときに区切りの空行を持っていかない）
+  const out = [];
+  for (const it of items) {
+    let n = it.lines.length;
+    while (n > 1 && it.lines[n - 1].trim() === '') n--;
+    out.push({ date: it.date, lines: it.lines.slice(0, n) });
+    for (const l of it.lines.slice(n)) out.push({ date: null, lines: [l] });
+  }
+  return out;
 }
 
-// 日付直後の括弧の中身（無ければ null）
+// 日付直後の括弧の中身（入れ子の括弧も対応。無ければ null）
 function paren(entry) {
-  const m = entry.lines[0].slice(2 + 10).match(/^\s*[（(]([^）)]*)[）)]/);
-  return m ? m[1] : null;
+  const rest = entry.lines[0].slice(2 + 10).replace(/^\s+/, '');
+  const chars = [...rest];
+  if (chars[0] !== '（' && chars[0] !== '(') return null;
+  let depth = 0;
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === '（' || chars[i] === '(') depth++;
+    else if (chars[i] === '）' || chars[i] === ')') {
+      if (--depth === 0) return chars.slice(1, i).join('');
+    }
+  }
+  return null;
 }
 
 function isDone(entry) {
   const p = paren(entry);
-  return p !== null && DONE.test(p) && !NOT_DONE.test(p);
+  if (p === null) return false;
+  return p.split(/[、・,，]/).some(w => DONE_WORDS.has(w.trim()));
 }
 
 const isStub = entry => paren(entry) === STUB;
 
-// 退避した entry の未消化の「残:」を 1 行にしたもの（無ければ null）
+// 退避した entry の未消化の「残:」を 1 行にしたもの（無ければ null）。「残:」がある行の中だけを見る
 function stubFor(entry) {
-  const text = entry.lines.map(l => l.trim()).join(' ');
-  const m = text.match(/残[:：]\s*(?!なし)(\S.*)/);
-  if (!m) return null;
-  let rest = m[1].replace(/\s*（詳細[:：][^）]*）\s*$/, '').trim();
-  if (len(rest) > STUB_MAX) rest = [...rest].slice(0, STUB_MAX).join('') + '…';
-  return `- ${entry.date}（${STUB}）: 残: ${rest}`;
+  for (const line of entry.lines) {
+    const m = line.match(/残[:：]\s*(.*)$/);
+    if (!m) continue;
+    let rest = m[1].replace(/\s*（詳細[:：][^）]*）\s*$/, '').trim();
+    if (!rest || EMPTY_REST.test(rest)) continue;
+    if (len(rest) > STUB_MAX) rest = [...rest].slice(0, STUB_MAX).join('') + '…';
+    return `- ${entry.date}（${STUB}）: 残: ${rest}`;
+  }
+  return null;
 }
 
 function daysBefore(day, n) {
@@ -136,10 +163,10 @@ function archive(root, { dryRun = false, today = localToday() } = {}) {
       if (stubs.has(it)) body.push(stubs.get(it));
       continue;
     }
-    for (const l of it.lines) {
-      if (l.trim() === '' && body.length && body[body.length - 1].trim() === '') continue;
-      body.push(l);
-    }
+    // entry を抜いた跡の空行の連続だけを 1 行に畳む（残す entry の中の空行には触らない）
+    const blank = !it.date && it.lines.length === 1 && it.lines[0].trim() === '';
+    if (blank && body.length && body[body.length - 1].trim() === '') continue;
+    body.push(...it.lines);
   }
   const newCtx = [...ctx.lines.slice(0, range.start), ...body, ...ctx.lines.slice(range.end)];
   result.bytes_after = Buffer.byteLength((ctx.bom ? '﻿' : '') + newCtx.join(ctx.eol));
@@ -186,18 +213,19 @@ function excerpt(file, name, max) {
     else blocks[blocks.length - 1].push(l);
   }
   const out = [];
-  let used = 0, taken = 0;
+  let used = 0, taken = 0, cut = false;
   for (const b of blocks) {
     const text = b.join('\n');
     const cost = len(text) + (out.length ? 1 : 0);
     if (used + cost > max) {
-      if (!out.length) { out.push([...text].slice(0, max).join('') + '…'); taken = 1; }
+      if (!out.length) { out.push([...text].slice(0, max).join('') + '…'); taken = 1; cut = true; }
       break;
     }
     out.push(text); used += cost; taken++;
   }
   const rest = blocks.length - taken;
   if (rest > 0) out.push(`（ほか ${rest} 件。全文は .claude/${path.basename(file)}）`);
+  else if (cut) out.push(`（以下略。全文は .claude/${path.basename(file)}）`);
   return out.join('\n');
 }
 
