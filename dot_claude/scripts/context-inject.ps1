@@ -16,6 +16,8 @@ $decisionChars = 1500
 $scriptDir = $PSScriptRoot
 if (-not $scriptDir) { $scriptDir = Join-Path $env:USERPROFILE '.claude\scripts' }
 $tools = Join-Path $scriptDir 'context-tools.js'
+# node の有無は 1 回だけ調べる（Get-Command の検索失敗はモジュール探索で遅いため。2026-12-03 のレビューで実測）
+$useTools = [bool](Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $tools)
 
 $source = ''
 try {
@@ -61,7 +63,9 @@ function Get-Section([string]$file, [string]$name) {
 
 # セクションを entry 単位で上限まで返す（context-tools.js excerpt）。node が無い・失敗したら Get-Section の全文に戻す
 function Get-Excerpt([string]$file, [string]$name, [int]$max) {
-    if ((Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $tools)) {
+    if ($useTools) {
+        # node の起動自体に失敗すると $LASTEXITCODE は更新されず、直前の git の 0 が残る。先に 1 を入れて全文へ戻す
+        $global:LASTEXITCODE = 1
         $r = @(& node $tools excerpt $file $name $max 2>$null)
         if ($LASTEXITCODE -eq 0) { return ($r -join "`n").Trim("`r", "`n", ' ') }
     }
