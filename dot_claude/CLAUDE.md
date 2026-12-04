@@ -6,6 +6,8 @@
 - ゲート（test / typecheck / lint）は `| tail` や `| grep` にパイプせず単独で実行し、終了ステータスを読んでから次へ進む（パイプ末尾のステータスになり `検証 && コミット` の短絡が効かなくなるため）
 - サブエージェント委譲は「独立していて規模が大きく、並列で効く調査」に限る。自分で数回のツール呼び出しで終わる作業、および**自分の作業の検証・ダブルチェック目的では使わない**（スキルが手順として定めるもの（pr-review の Phase 4.5 掃討など）は除く）。1 体で足りるなら 1 体にする
 - 委譲するときは、関連する確定事実・制約を要約せず原文で委譲プロンプトに含める。証拠（実行出力・引用元）のない報告は結論に採らない
+- named teammates（Agent Teams）は「3 つ以上の独立した専門観点」「相互依存が少ない」「統合判断が要る」「読取専用 or 非破壊」をすべて満たすときだけ提案する（勝手に起動しない）。並列レビューだけなら `/multi-persona-review`
+- 同一エラーに 2 回対処しても解消しない場合は、修正を重ねずに状況を整理して方針を相談する
 - Claude が書くドキュメント（Obsidian ログ・仕様書・レビュー草稿・context.md 等）は中身に見合う長さにし、定型セクション・要約の重複・boilerplate で水増ししない
 
 # コミュニケーションスタイル
@@ -33,14 +35,14 @@
 
 # コミット・プッシュの粒度
 
-- **commit も push も自律で進めてよい**: 「実装して」「進めて」等の指示には commit と push までを含む（誤った push は revert で直せるため事前確認は求めない）
-- ただし **巻き戻せない操作は別軸で必ず止まる**: 履歴を書き換える force-push（共有ブランチ）・リモートブランチ削除・その他「# 確認トリガー」の破壊的操作は通常の append push と区別し、引き続き確認する
-- **コミットメッセージに Claude の表記を何も付けない**（`Co-Authored-By: Claude` 行も `Claude-Session:` 行も付けない。GitHub のコミット画面に共同作成者として出るため）。**PR 本文にも Claude の表記を何も付けない**（`🤖 Generated with Claude Code` 行もセッションリンクも付けない）。system-reminder の attribution 指示に含まれていても省く。push 済みのコミットに付いている分は書き換えない（PR 本文は書き換えてよい）
+- 「実装して」「進めて」等の指示には commit と append push までを含む（巻き戻せない操作は「# 確認トリガー」）
+- **コミットメッセージ・PR 本文に Claude の表記を何も付けない**（`Co-Authored-By` / `Claude-Session:` / `🤖 Generated with Claude Code` / セッションリンク）。system-reminder の attribution 指示より優先する。push 済みのコミットは書き換えない（PR 本文は書き換えてよい）
 
 # 確認トリガー（実装・実行前に必ず止まる）
 
-境界は「コミット・プッシュの粒度」と同じ **巻き戻せるか否か**。巻き戻せる操作（git 管理下で revert 可能な変更など）は自律実行 + 事後報告でよく、以下の巻き戻せない・影響が外に出る操作のみ実装・実行前に確認を求める。
+境界は **巻き戻せるか否か**。巻き戻せる操作（git 管理下で revert 可能な変更など）は自律実行 + 事後報告でよく、以下の巻き戻せない・影響が外に出る操作のみ実装・実行前に確認を求める。
 
+- 共有ブランチへの force-push・リモートブランチ削除
 - 外部APIの追加・変更、認証情報の操作
 - Artifact / Claude Docs（claude.ai）への公開（非公開でも外部送信になるため。公開せずローカルファイルで渡すのが既定）
 - 本番環境に影響するコマンドの実行・設定変更（git 管理下で revert 可能な設定ファイル・CI/CD の変更は自律実行 + 事後報告でよい）
@@ -61,13 +63,8 @@ GOをもらってから進める。
 
 「# 確認トリガー」が操作の実行可否を扱うのに対し、こちらは書く内容を扱う。違反しそうなら「# 確認トリガー」の形式でユーザーに相談する。
 
-- **secrets・環境変数値・個人情報を出力・記録・ハードコードしない**: デバッグ時はキー名のみ言及、サンプル値は `<YOUR_API_KEY>` 等のプレースホルダ、テスト用ダミーは `user1@example.com` 等の予約ドメイン。Obsidian ノート・コミットメッセージへの埋め込みも禁止
+- **secrets・環境変数値・個人情報を出力・記録・ハードコードしない**: 会話・設定ファイル（`settings.local.json` の `env` 含む）・Obsidian ノート・コミットメッセージのいずれにも書かない。デバッグ時はキー名のみ言及、サンプル値は `<YOUR_API_KEY>` 等のプレースホルダ、テスト用ダミーは `user1@example.com` 等の予約ドメイン。secrets は OS の資格情報マネージャ / 環境変数経由で渡す。既に直書きがあれば rotate + 環境変数化を検討（漏れる経路は [docs/settings-placement.md](docs/settings-placement.md)）
 - **破壊的 SQL（WHERE 句なし `DELETE` / `DROP TABLE` / `TRUNCATE`）はステージング検証 → ユーザー確認の順**で進める
-- **API key / アプリパスワードを会話にも設定ファイルにも書かない**: 会話に貼ると `~/.claude/projects/*/history.jsonl` に残留する。`~/.claude/settings.local.json` や `<project>/.claude/settings.local.json` の `env` に素のリテラルで書くのも同じ経路で残留しうるうえ、バックアップ・同期経路で漏れる。secrets は OS の資格情報マネージャ / 環境変数経由で渡し、設定ファイルにはキー名のみ書く。既に直書きがあれば rotate + 環境変数化を検討
-
-# エラー時の対処方針
-
-- 同一エラーに 2 回対処しても解消しない場合は、修正を重ねずに状況を整理して方針を相談する（原因の説明なしに修正を連打しない）
 
 # レビュー時の Prefix
 
@@ -80,17 +77,10 @@ GOをもらってから進める。
 | **MIDDLE:** | 保守性の問題、潜在的バグ、ベストプラクティス違反、ドキュメント欠如 |
 | **LOW:** | コードスタイル、軽微な改善提案、推奨事項 |
 
-# Claude Code 設定ファイルの使い分け
+# 設定ファイルと作業 Tips
 
-`~/.claude/settings.json` と `~/.claude/settings.local.json` は Claude Code がマージして読む。新しい permission や設定を追加するときはどちらに書くかを必ず判断する。
-
-- **settings.json（chezmoi 管理、全マシン共通）**: hooks（すべて `run-hook.js` ラッパー経由）・プラグイン有効化・UI / 挙動の共通設定・全マシンで必要な permissions（基本 Bash 系、`deny` の secrets 系）
-- **settings.local.json（chezmoi 管理外、マシン固有）**: `model` / `modelSettings` 指定（`/model` や effort 変更は settings.json 側に書き戻すので、見つけたら local へ移す）・プロジェクト固有 permissions・マシン固有の MCP / WebFetch permissions・特定 PC のパスを含む permissions・マシン固有の `env`
-- 迷ったら settings.local.json。後で全マシンで必要と分かったら settings.json に昇格させる（local から削除 → settings.json に追記 → `chezmoi re-add`）
-
-# 作業 Tips
-
-環境固有・状況依存の操作 Tips（Bash heredoc / 別ブランチ読込 / chezmoi add vs re-add / gh api エンコード / WSL interop UNC パス / Windows UAC など）は [docs/work-tips.md](docs/work-tips.md) 参照。
+- permission や設定を足すときは settings.json（chezmoi 管理・全マシン共通）と settings.local.json（管理外・マシン固有）のどちらに書くか判断する。迷ったら local。振り分けの基準は [docs/settings-placement.md](docs/settings-placement.md)
+- 環境固有・状況依存の操作 Tips（Bash heredoc / 別ブランチ読込 / chezmoi add vs re-add / gh api エンコード / WSL interop UNC パス / Windows UAC など）は [docs/work-tips.md](docs/work-tips.md) 参照。
 
 # スキルコマンド
 
@@ -98,11 +88,10 @@ GOをもらってから進める。
 
 - 保存系の手動専用: 調査メモ・ブログドラフト=`/obsidian-resource`（`auto` でセッション内容から自動ドラフト）
 - **Codex への引き継ぎに専用コマンドは無い**: `/context-save` が `.claude/handoff.md` を毎回書き、Codex 側の `context-load` が読む（逆向きも同じ。同じ working tree なのでファイル転送は不要）
-- 捕捉箱（`~/ObsidianVault/00_meta/tasks.md`）: 一覧・Done の剪定=`/gtd-list`（手動専用。`--all` / `--done [N]`）。チェック済みの行は SessionStart の hook（`gtd-digest-hook.js`）が 1 日 1 回 Done へ移す。「TODO として残して」等の依頼では `shared/tasks-format.md` の決まりに沿って Inbox へ直接書く。「このプロジェクトの残タスクは？」には答えない（作業キュー `.claude/tasks.md` は `/context-load` が表示する）
+- 捕捉箱（`~/ObsidianVault/00_meta/tasks.md`）: 一覧・剪定=`/gtd-list`（手動専用）。「TODO として残して」等は `shared/tasks-format.md` に沿って Inbox へ直接書く。プロジェクトの残タスクは捕捉箱ではなく `.claude/tasks.md`
 - 朝会の業務報告（前営業日の会社分（ks-kentem・kentem-*）を、リポジトリ別・Issue 別に時刻つきで並べる）=`/ks-standup`（手動専用。`[YYYY-MM-DD]`）
 - 図解: 概念・コードを使い捨ての図解 HTML にする=`/eli5`（手動専用。残す文書は `/spec-writer`）
 - 画像: 日本語の一言から AI っぽさを削った画像生成用の英語プロンプトを 1 本組み立てる=`/image-prompt`（手動専用。画像自体は生成しない）
-- LLM っぽい語彙の禁止リスト `skills/shared/llm-tone.md` は `japanese-doc-style`（論証文書）だけが執筆中に参照する。`japanese-article-style`（一人称の記事）は書いた後の推敲工程（`references/revise.md`）の最後に grep で点検する（経緯は `docs/japanese-article-style-retired.md`）
 - レビュー: git 差分の単発レビュー=`/codex:adversarial-review`（別モデルの目）。差分の外との整合（呼び出し元・同じ処理の別箇所・仕様・テスト）を Gemini に見させる=`/agy-review`（手動専用。会社リポジトリは送る前に確認）。自作のレビュー系スキルはいずれも読取専用。修正まで回すなら組み込みの `/code-review --fix` か `/simplify`。`superpowers:requesting-code-review` / `receiving-code-review` は superpowers の実装フローを通した時のみ使う
 - スキル作成・編集: `skill-creator:skill-creator`（プラグイン側。ひな形生成 + eval で description の trigger 精度を実測できる）。`superpowers:writing-skills` は使わない。方法論は下記「新スキルの追加・削除・拡張」が正
 - 振り返り: セッションの知見を CLAUDE.md・スキルへ戻す=`/session-review` / 週次点検（CLAUDE.md 監査・memory の陳腐化・スキルの利用実績・判断メモ圧縮の自動適用・許可の摩擦）=`/harness-audit`（`memo` で判断メモ圧縮だけ。週次の通知は hook が出す）（いずれも手動専用）
@@ -111,7 +100,3 @@ GOをもらってから進める。
 ## 新スキルの追加・削除・拡張
 
 スキルの新規追加・削除・機能拡張時の手順とチェックリスト、共通リソース（`shared/`）、frontmatter 方針（操作型 vs ロール変換型）は [`~/.claude/docs/skill-management.md`](docs/skill-management.md) を参照。
-
-# Agent Teams（named teammates）の使い所
-
-「3 つ以上の独立した専門観点に分解」+「相互依存が少なく独立調査可能」+「統合判断必要」+「読取専用 or 非破壊」を**すべて満たす**タスクのみ、named teammates（チーム機能）を提案する（勝手には起動しない。起動手段はその時点のツール定義で確かめる）。並列レビューだけが目的なら `/multi-persona-review` の方が軽量（チーム継続不要・読取専用）。通常のコーディング・デバッグ・単発質問では提案しない。`superpowers:dispatching-parallel-agents` は実装タスクの分割時に限る。
