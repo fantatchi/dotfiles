@@ -13,14 +13,14 @@ allowed-tools: Agent, Read, Glob, Grep, Bash(git:*), Bash(gh:*), Write, AskUserQ
 
 ### Phase 1: 取得
 
-0. **レビュー用 worktree へ入る**: 土台（`~/.claude/skills/shared/project-root.md`）に `.claude/worktrees/review/` があり、今の作業場所がそこでなければ、`EnterWorktree(path=<土台>/.claude/worktrees/review)` で入ってから以下を行う（土台や開発用の worktree のブランチは切り替えない。2026-11-27 に cloud-cmp を「土台 + worktree」構成にした）。終わっても自分からは戻らない（ユーザーが「戻って」と言ったら `ExitWorktree(keep)`）。review の worktree が無いリポジトリでは今いる場所で行う
+0. **レビュー用 worktree へ入る**: レビューは必ず土台（`~/.claude/skills/shared/project-root.md`）の `.claude/worktrees/review/` で行い、土台や開発用の worktree の中身は切り替えない（Codex と共有している作業場所まで替わるため。2026-11-27 に cloud-cmp を「土台 + worktree」構成にした）。今の作業場所がそこでなければ `EnterWorktree(path=<土台>/.claude/worktrees/review)` で入る。**review の worktree が無いリポジトリでは、今いる場所で切り替えず、AskUserQuestion で「作る（`git worktree add --detach <土台>/.claude/worktrees/review`。依存のインストールは別途要る）／今いる場所で行う／中止」を聞く**。終わっても自分からは戻らない（ユーザーが「戻って」と言ったら `ExitWorktree(keep)`）
 1. **未コミット変更チェック**: `git status --porcelain` で**追跡対象の modified / staged**があれば中断。「未コミット変更があります。コミット or stash 後に再実行してください」とユーザーに依頼。submodule 由来の untracked（`ks-react-components/` 等）は無視する（cloud-cmp 系の常態）
 2. **引数パース**: URL / 番号のみ（origin から repo 推定）/ `<owner>/<repo>#<NNN>` を受ける
-3. **ブランチ切替・最新化**:
+3. **PR の最新コミットを取り出す**（ローカルブランチは作らない。2026-12-04 ユーザー判断: レビュー中に PR ブランチを直接直すことはほぼ無い）:
    - `gh pr view <NNN> --json headRefName,baseRefName` で head/base 取得
-   - `git fetch origin <head> <base>` 
-   - 現ブランチ ≠ head なら `git checkout <head>`
-   - `git pull --ff-only origin <head>`（失敗時は「ff-only マージ不可。force-push 由来の可能性。ユーザー対処を待ちます」で中断）
+   - `git fetch origin <head> <base>`
+   - `git checkout --detach origin/<head>`（force-push 後でも止まらず、ローカルブランチも増えない）
+   - 直接直すことになったときだけ、ユーザーの指示で `git switch -c <head> --track origin/<head>`（同名のローカルブランチが既にあれば `git switch <head>` して `git reset --hard origin/<head>` してよいかを先に聞く）
 4. **PR メタ + コメント取得**:
    - `gh pr view <NNN> --json number,title,author,headRefName,baseRefName,state,mergeable,mergeStateStatus,additions,deletions,changedFiles,body,reviews,url`
    - `gh api repos/<owner>/<repo>/pulls/<NNN>/comments --paginate`（inline コメント）
@@ -264,7 +264,7 @@ Phase 3 の並列は「各ペルソナが自分の観点で見つけたもの」
 4. ファイルパスを会話で提示する。**会話側の要約も所見ファイルと同じルールで書く**（結論 3 行 → 意図と判断（所見の 3〜4 行をそのまま）→ 動作確認のステップ数 → 効く順 3 件 → 「詳細を聞けば出せる項目」の案内 1 行）。所見ファイルより会話が長くなるのは本末転倒
 5. **context.md / tasks.md は触らない**（ユーザーが /context-save で別途管理）。ただし投稿要否判断が残る CRITICAL / HIGH 所見がある場合は、次セッションで拾えるよう**起票を提案**する（本スキル自身は書かない。起票先はそのリポジトリの作業キュー `.claude/tasks.md` ＝ `/context-save` の担当。文例: `PR #{NNN} (<短題>) <PREFIX><件数>の投稿要否判断 (所見 <ファイル名>)`）
 6. **投稿可否は聞かない**（必要なら別途「投稿用整形」依頼可）
-7. **元ブランチへの復帰はしない**（checkout のみで残す）
+7. **元のコミットへの復帰はしない**（review の worktree に PR の最新コミットを取り出したまま残す。動作確認にそのまま使う）
 
 ## ペルソナ自動生成の指針
 
