@@ -2,7 +2,7 @@
 name: obsidian-log
 description: 'セッション中の作業内容を Obsidian Vault に単発で記録する。「作業ログだけ残して」「単発でログ記録」「Obsidian に作業メモ追記」といった依頼で使う。作業ログ + コンテキスト保存をまとめて行うなら `/session-save`、「今日のまとめ」は obsidian-daily。'
 argument-hint: '[タグ...]'
-allowed-tools: Read, Write, Glob, Bash(echo:*), Bash(mkdir:*), Bash(date:*)
+allowed-tools: Read, Write, Glob, Bash(echo:*), Bash(mkdir:*), Bash(date:*), Bash(git:*), Bash(basename:*)
 ---
 
 # 作業履歴の記録
@@ -57,5 +57,5 @@ $ARGUMENTS が渡される。
 - `## 残課題` はチェックボックス（`- [ ]`）にしない。次にやることの正本は `.claude/tasks.md`（context-save が書く）で、ログ側は閉じる手段がなく溜まるだけになるため（2026-11-06 時点で未完了 1,523 個）
 - 対話記録のうち「判断メモ」と試行錯誤は削らない。context-save が「削除した経緯の正本は作業ログ」として当てにしている
 - frontmatter の `source: claude-log` / `generation: 0` は固定（再帰要約劣化対策のメタ。セッション原文に近い記録なので一次情報扱い）
-- `<プロジェクト名>` は `.claude/context.md` の `project:` を使う。context.md が無ければ `~/.claude/skills/shared/project-root.md` の「プロジェクト名」の規則で出した名前を確認なしで使う（session-save 経由なら、そこで確認済みの名前）
+- `<プロジェクト名>` は土台（`~/.claude/skills/shared/project-root.md` の「規則」）の `.claude/context.md` の `project:` を使う。context.md が無ければ `~/.claude/skills/shared/project-root.md` の「プロジェクト名」の規則で出した名前を確認なしで使う（session-save 経由なら、そこで確認済みの名前）
 - frontmatter の `project` は `"[[<プロジェクト名>]]"` の **wiki-link 形式** で書くこと。Graph View は frontmatter のリンクプロパティだけをエッジとして認識し、ダブルクォートは YAML の flow sequence 誤解を防ぐため。複数プロジェクトに跨る場合も 1 つの link にしてよい

@@ -31,7 +31,7 @@
    - **「昇格済み」と書かれたエントリも、実ファイルがあるか確かめる。** 過去の session-review が「MEMORY へ昇格した」と context.md に書き残していても、**書き込みが抜けていることがある**（2026-08-19 に ai-concierge で発覚: 前日の昇格 3 件が、全プロジェクトの memory を横断 grep しても見つからず、記録だけが「済んだ」と言っていた）。索引 `MEMORY.md` と実ファイルの両方を見て、無ければ**その場で作り直す**（3 件の上限には数えない）
 4. **退避先の解決**: resolver `~/.claude/skills/shared/integrations.md` の `vault` を、参照規約の三分岐で判定する。(a) 未設定、または (c) 同期されていない場合は、**削除・統合に分類したものもすべて残置に切り替える**（退避できないなら外さない）
 5. **退避の書き込み**: 削除・統合の対象を、作業ログに `## 退避した判断メモ` として書く
-   - 書き出し先とファイル名は `~/.claude/skills/shared/vault-init.md` の 2〜3 節（`<vault>/20_log/YYYYMM/YYYYMMDDHHmmss_<タイトル>.md`）に従う。タイトルは `判断メモ退避-<プロジェクト名>`
+   - 書き出し先とファイル名は `~/.claude/skills/shared/vault-init.md` の 2〜3 節（`<vault>/20_log/YYYYMM/YYYYMMDDHHmmss_<タイトル>.md`）に従う。タイトルは `判断メモ退避-<プロジェクト名>`（`<プロジェクト名>` は対象の context.md の `project:`）
    - 同じセッションの作業ログが既にあれば、新しく作らずにそのログへ追記する（`obsidian-log` の追記規則に合わせる）
    - 新しく作る場合の frontmatter は `project: "[[<プロジェクト名>]]"`、`source: claude-log`、`generation: 0`
    - 1 エントリごとに、**元の文面をそのまま**（改変・要約しない）と、`→ 削除（既出: <ファイル>）` / `→ 統合（先: <memory ファイル>）` の 1 行を書く

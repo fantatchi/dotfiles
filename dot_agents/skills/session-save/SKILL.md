@@ -13,7 +13,7 @@ description: セッションの作業ログ記録とコンテキスト保存を�
 
 ### ステップ 0: プロジェクト名の確認（context.md が無いときだけ）
 
-`<土台>/.claude/context.md` が無ければ、`~/.claude/skills/shared/project-root.md` の「プロジェクト名」の手順で名前を決めて確認する。ステップ 1 の作業ログが先に名前を使うため、ここで聞いておき、obsidian-log と context-save はこの名前を使う（context-save は再確認しない）。context.md があれば何もしない。
+`<土台>/.claude/context.md` が無ければ、`~/.claude/skills/shared/project-root.md` の「プロジェクト名」の手順で名前を決めて確認する。ステップ 1 の作業ログが先に名前を使うため、ここで聞いておき、obsidian-log と context-save はこの名前を使う（context-save は再確認しない）。名前は args で渡さず、会話の中で確定した名前を使う（obsidian-log の args はタグになる）。context.md があれば何もしない。手順を持たない orchestrator の唯一の例外で、2 つのサブスキルに同じ名前を使わせるためにここで聞く。
 
 ### ステップ 1: 作業ログの記録（obsidian-log）
 
