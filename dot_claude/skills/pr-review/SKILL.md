@@ -21,6 +21,10 @@ allowed-tools: Agent, Read, Glob, Grep, Bash(git:*), Bash(gh:*), Write, AskUserQ
    - `git fetch origin <head> <base>`
    - `git checkout --detach origin/<head>`（force-push 後でも止まらず、ローカルブランチも増えない）
    - 直接直すことになったときだけ、ユーザーの指示で `git switch -c <head> --track origin/<head>`（同名のローカルブランチが既にあれば `git switch <head>` して `git reset --hard origin/<head>` してよいかを先に聞く）
+3.5. **review の worktree で動作確認できるようにする**（土台は開発中のことが多いので切り替えない。FE は worktree で別ポート起動し、土台で動いている BE につなぐ。2026-12-04 ユーザー判断）:
+   - **設定ファイルのリンク**: `git -C <土台> ls-files -o -i --exclude-standard --directory | grep -E '(^|/)\.env[^/]*$' | grep -v -E '\.(example|sample|template)$'` で土台にある git 管理外の `.env` 系を出し、worktree に無いものだけ「リンクを張ります: <一覧>。ほかに要る設定ファイルはありますか？」と 1 回聞いてから `ln -s <土台>/<path> <worktree>/<path>` を張る（コピーしない。土台側の修正がそのまま効く）。プロジェクトによって `.env` 以外の設定もあるので、挙がったものは同じく張る。worktree は使い回すので、張ったリンクは次回以降も残る
+   - **依存の入れ直しの判定**: 取り出す前の `git rev-parse HEAD` を控え、`git diff --name-only <前の HEAD> HEAD -- '*package-lock.json' '*pnpm-lock.yaml' '*yarn.lock'` に出るか、`node_modules` が無ければ、会話と所見の動作確認の準備に「依存の入れ直しが要る」と書く（インストールは自分からは走らせない）
+   - 所見の `## 動作確認` の 1 番は「準備: review の worktree で FE を起動（土台の FE と別ポート）」にする
 4. **PR メタ + コメント取得**:
    - `gh pr view <NNN> --json number,title,author,headRefName,baseRefName,state,mergeable,mergeStateStatus,additions,deletions,changedFiles,body,reviews,url`
    - `gh api repos/<owner>/<repo>/pulls/<NNN>/comments --paginate`（inline コメント）
