@@ -42,7 +42,7 @@ if [ "${1:-}" = "--inner" ]; then
   case "$agent" in
     claude) claude -p --permission-mode auto --output-format stream-json --verbose "$prompt" 2>&1 | tee -a "$log" ;;
     codex)  codex exec -C "$projdir" -s workspace-write --json "$prompt" 2>&1 | tee -a "$log" ;;
-    agy)    agy --mode auto --output-format stream-json -p "$prompt" 2>&1 | tee -a "$log" ;;
+    agy)    agy --dangerously-skip-permissions --sandbox --print-timeout 30m --output-format stream-json -p "$prompt" 2>&1 | tee -a "$log" ;;
   esac
   rc=${PIPESTATUS[0]}
   set -e
