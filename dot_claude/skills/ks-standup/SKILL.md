@@ -28,7 +28,7 @@ d=$(date -d yesterday +%F); while [ "$(date -d "$d" +%u)" -ge 6 ]; do d=$(date -
 
 `~/ObsidianVault/20_log/<YM>/` のうち、ファイル名が `<D8>` で始まるものを全部 Read する（日をまたいだセッションは翌日付のファイル名になることがあるので、本文の `date:` が `<D>` のものも拾う）。
 
-業務分の判定: 本文に `ks-kentem/` か `kentem-*/` のリポジトリ・PR / Issue の URL が出てくる、または frontmatter の `project` のリポジトリの持ち主が `ks-kentem` か `kentem-*` であるログだけを残す（cloud-cmp・specmaster-search-dialog・ks-access-log-analyzer など。持ち主が分からなければ、手元の clone の `git remote get-url origin` で確かめる）。判断がつかないログは報告に入れず、6 節の「要確認」に「業務分か判定できなかったログ」として名前を出す。
+業務分の判定: 本文に `ks-kentem/` か `kentem-*/` のリポジトリ・PR / Issue の URL が出てくる、または frontmatter の `project` のリポジトリの持ち主が `ks-kentem` か `kentem-*` であるログだけを残す（cloud-cmp・specmaster-search-dialog・ks-access-log-analyzer など。持ち主が分からなければ、手元の clone の `git remote get-url origin` で確かめる。`project` が独自の名前（`kala` などリポジトリ名と違うもの）で clone が見つからないときは、手元の `.claude/context.md` のうち `project:` が一致するものの `git_remote` で確かめる。名前の付き方は `~/.claude/skills/shared/project-root.md` の「プロジェクト名」）。判断がつかないログは報告に入れず、6 節の「要確認」に「業務分か判定できなかったログ」として名前を出す。
 
 ## 3. GitHub で状態を確かめる
 
