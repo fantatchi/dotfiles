@@ -20,11 +20,9 @@
       "Bash(date:*)",
       "Bash(tree:*)",
       "Bash(echo:*)",
-      "Bash(cat:*)",
       "Bash(python:*)",
       "Bash(node:*)",
       "Bash(codex:*)",
-      "Bash(printenv:*)",
       "Bash(basename:*)",
       "Bash(gh:*)",
       "Bash(uname:*)",
@@ -42,9 +40,22 @@
       "Read(**/.env.test)",
       "Read(**/secrets/**)",
       "Bash(chezmoi destroy:*)",
-      "Bash(chezmoi purge:*)"
+      "Bash(chezmoi purge:*)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.gemini/antigravity-cli/antigravity-oauth-token)"
     ],
-    "defaultMode": "auto"
+    "defaultMode": "auto",
+    "ask": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push origin --delete:*)",
+      "Bash(git branch -D:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)"
+    ]
   },
   "hooks": {
     "UserPromptSubmit": [
