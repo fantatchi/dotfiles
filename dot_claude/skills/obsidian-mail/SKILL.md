@@ -2,7 +2,6 @@
 name: obsidian-mail
 description: 'Obsidian デイリーノートの「## デイリーサマリー」をメール向けに再構成して Gmail SMTP で送信する。日報・週報の 2 モード。「日報メールして」「週報メール送って」「サマリーをメールで」といった依頼、または Claude.app ローカルルーティーンから `/obsidian-mail daily|weekly [YYYY-MM-DD]` で明示呼び出しする（自動発火しない）。'
 argument-hint: 'daily|weekly [YYYY-MM-DD]'
-disable-model-invocation: true
 allowed-tools: Read, Bash(date:*), Bash(python:*), Bash(python3:*), Bash(ls:*), Bash(test:*), Bash(printenv:*)
 ---
 
