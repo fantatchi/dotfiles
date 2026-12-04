@@ -12,4 +12,6 @@
 
 ## AGENTS.md を読ませない設定
 
-`~/AGENTS.md`（Codex・Gemini 用。中身は CLAUDE.md とほぼ同じ）を Claude Code が二重に読まないよう、settings.json の `pluginConfigs` で内蔵プラグイン `cc-plugin-agents-md@builtin` の `instructionFiles` を `claude-md` にしている（2026-12-05）。既定の `claude-md-or-agents-md` だと、CLAUDE.md が無いフォルダ（`~` 自身など）で AGENTS.md がプロジェクト指示として読まれる。AGENTS.md しか持たないリポジトリを扱うようになったら見直す。
+Claude Code が AGENTS.md（Codex・agy 用）を CLAUDE.md と二重に読まないよう、settings.json の `pluginConfigs` で内蔵プラグイン `cc-plugin-agents-md@builtin` の `instructionFiles` を `claude-md` にしている（2026-12-05）。既定の `claude-md-or-agents-md` だと、CLAUDE.md が無いフォルダ（`~` 自身など）で AGENTS.md がプロジェクト指示として読まれる。AGENTS.md しか持たないリポジトリを扱うようになったら見直す。
+
+`~/AGENTS.md`（`~/.gemini/AGENTS.md` へのリンク）は 2026-12-05 に削除した。agy は `~/.gemini/AGENTS.md` を全体ルールとして直接読み、Codex は `~/.codex/AGENTS.md` を読むので不要で、`~` で起動すると同じ規約が二重に入っていた。
