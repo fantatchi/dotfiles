@@ -14,6 +14,10 @@ allowed-tools: Read, Skill, Write, Edit, Glob, Bash(git:*), Bash(echo:*), Bash(m
 
 ## 実行順序
 
+### ステップ 0: プロジェクト名の確認（context.md が無いときだけ）
+
+`<土台>/.claude/context.md` が無ければ、`~/.claude/skills/shared/project-root.md` の「プロジェクト名」の手順で名前を決めて確認する。ステップ 1 の作業ログが先に名前を使うため、ここで聞いておき、obsidian-log と context-save はこの名前を使う（context-save は再確認しない）。context.md があれば何もしない。
+
 ### ステップ 1: 作業ログの記録（obsidian-log）
 
 obsidian-log は Vault を主資源とする「Vault 連携専用」スキルで、Vault が無いと起動しても案内終了するだけなので、ここだけ先読み skip 判定をする:

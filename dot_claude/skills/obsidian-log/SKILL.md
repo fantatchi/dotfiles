@@ -57,4 +57,5 @@ $ARGUMENTS が渡される。
 - `## 残課題` はチェックボックス（`- [ ]`）にしない。次にやることの正本は `.claude/tasks.md`（context-save が書く）で、ログ側は閉じる手段がなく溜まるだけになるため（2026-11-06 時点で未完了 1,523 個）
 - 対話記録のうち「判断メモ」と試行錯誤は削らない。context-save が「削除した経緯の正本は作業ログ」として当てにしている
 - frontmatter の `source: claude-log` / `generation: 0` は固定（再帰要約劣化対策のメタ。セッション原文に近い記録なので一次情報扱い）
+- `<プロジェクト名>` は `.claude/context.md` の `project:` を使う。context.md が無ければ `~/.claude/skills/shared/project-root.md` の「プロジェクト名」の規則で出した名前を確認なしで使う（session-save 経由なら、そこで確認済みの名前）
 - frontmatter の `project` は `"[[<プロジェクト名>]]"` の **wiki-link 形式** で書くこと。Graph View は frontmatter のリンクプロパティだけをエッジとして認識し、ダブルクォートは YAML の flow sequence 誤解を防ぐため。複数プロジェクトに跨る場合も 1 つの link にしてよい

@@ -1,5 +1,5 @@
 ---
-project: リポジトリ名
+project: <shared/project-root.md の「プロジェクト名」で決めた名前>
 git_remote: https://github.com/user/repo.git
 branch: feature/xxx
 updated: YYYY-MM-DDTHH:mm:ss

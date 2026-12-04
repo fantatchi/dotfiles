@@ -61,4 +61,5 @@ description: セッション中の作業内容を Obsidian Vault に単発で記
 - `## 残課題` はチェックボックス（`- [ ]`）にしない。次にやることの正本は `.claude/tasks.md`（context-save が書く）で、ログ側は閉じる手段がなく溜まるだけになるため（2026-11-06 時点で未完了 1,523 個）
 - 対話記録のうち「判断メモ」と試行錯誤は削らない。context-save が「削除した経緯の正本は作業ログ」として当てにしている
 - frontmatter の `source: codex-log` / `generation: 0` は固定（再帰要約劣化対策のメタ。セッション原文に近い記録なので一次情報扱い）
+- `<プロジェクト名>` は `.claude/context.md` の `project:` を使う。context.md が無ければ `~/.claude/skills/shared/project-root.md` の「プロジェクト名」の規則で出した名前を確認なしで使う（session-save 経由なら、そこで確認済みの名前）
 - frontmatter の `project` は `"[[<プロジェクト名>]]"` の **wiki-link 形式** で書くこと。Obsidian の Graph View は frontmatter のリンクプロパティのみエッジとして認識するため、プレーン文字列だとプロジェクトノードがハブ化されず孤立する。ダブルクォートで囲むのは YAML パーサ対策（`[[ ... ]]` のみだとパース時に flow sequence と誤解される可能性があるため）。スラッシュ区切りなど複数プロジェクトに跨る場合は値そのものを揺れたまま 1 つの link にしてよい（正規化はスコープ外）
