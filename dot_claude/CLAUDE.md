@@ -95,7 +95,7 @@ GOをもらってから進める。
 
 自動発動可のスキルは description が毎セッション注入される。ここには **注入されない手動専用スキル（`disable-model-invocation: true`）と使い分けで迷う点だけ** 残す:
 
-- 保存系の手動専用: 復帰=`/context-load` / 調査メモ・ブログドラフト=`/obsidian-resource`（`auto` でセッション内容から自動ドラフト）
+- 保存系の手動専用: 調査メモ・ブログドラフト=`/obsidian-resource`（`auto` でセッション内容から自動ドラフト）
 - **Codex への引き継ぎに専用コマンドは無い**: `/context-save` が `.claude/handoff.md` を毎回書き、Codex 側の `context-load` が読む（逆向きも同じ。同じ working tree なのでファイル転送は不要）
 - 捕捉箱（`~/ObsidianVault/00_meta/tasks.md`）: 一覧・Done の剪定=`/gtd-list`（手動専用。`--all` / `--done [N]`）。チェック済みの行は SessionStart の hook（`gtd-digest-hook.js`）が 1 日 1 回 Done へ移す。「TODO として残して」等の依頼では `shared/tasks-format.md` の決まりに沿って Inbox へ直接書く。「このプロジェクトの残タスクは？」には答えない（作業キュー `.claude/tasks.md` は `/context-load` が表示する）
 - 朝会の業務報告（前営業日の会社分（ks-kentem・kentem-*）を、リポジトリ別・Issue 別に時刻つきで並べる）=`/ks-standup`（手動専用。`[YYYY-MM-DD]`）
