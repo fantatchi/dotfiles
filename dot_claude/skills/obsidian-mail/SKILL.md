@@ -2,7 +2,7 @@
 name: obsidian-mail
 description: 'Obsidian デイリーノートの「## デイリーサマリー」をメール向けに再構成して Gmail SMTP で送信する。日報・週報の 2 モード。「日報メールして」「週報メール送って」「サマリーをメールで」といった依頼、または Claude.app ローカルルーティーンから `/obsidian-mail daily|weekly [YYYY-MM-DD]` で明示呼び出しする（自動発火しない）。'
 argument-hint: 'daily|weekly [YYYY-MM-DD]'
-allowed-tools: Read, Bash(date:*), Bash(python:*), Bash(python3:*), Bash(ls:*), Bash(test:*), Bash(printenv:*)
+allowed-tools: Read, Bash(date:*), Bash(python:*), Bash(python3:*), Bash(ls:*), Bash(test:*)
 ---
 
 # obsidian-mail — デイリーサマリーをメール送信
@@ -42,12 +42,15 @@ python -m keyring set obsidian-mail OBSIDIAN_SUMMARY_SMTP_PASS
 
 **WSL / Linux** — 手動テスト用途のみ（本番 routine は Windows 側で発火）:
 
-WSL の default backend (`fail.Keyring`) は無効化されているため、最も簡単なのは **環境変数で渡す**:
+WSL の default backend (`fail.Keyring`) は無効化されているため、**環境変数で渡す**。パスワードはコマンド行に書かず（シェル履歴・会話記録に残るため）、`read -rs` で入力する:
 
 ```bash
-OBSIDIAN_SUMMARY_SMTP_USER='...' OBSIDIAN_SUMMARY_SMTP_PASS='...' \
-    python3 ~/.claude/skills/obsidian-mail/send-summary.py daily 2026-05-19
+read -r OBSIDIAN_SUMMARY_SMTP_USER; read -rs OBSIDIAN_SUMMARY_SMTP_PASS
+export OBSIDIAN_SUMMARY_SMTP_USER OBSIDIAN_SUMMARY_SMTP_PASS
+python3 ~/.claude/skills/obsidian-mail/send-summary.py daily 2026-05-19
 ```
+
+値が入っているかの確認は `test -n "$OBSIDIAN_SUMMARY_SMTP_USER" && echo set` で行う（`printenv` で値を出さない）。
 
 ### env 変数名（重要）
 
