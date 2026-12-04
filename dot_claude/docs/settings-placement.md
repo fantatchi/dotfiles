@@ -8,7 +8,7 @@
 
 ## secrets を設定ファイルに書かない理由
 
-会話に貼った値は `~/.claude/projects/*/history.jsonl` に残る。`settings.local.json`（`~/.claude/` と `<project>/.claude/` のどちらも）の `env` に素のリテラルで書いた値も同じ経路で残りうるうえ、バックアップ・同期経路で漏れる。secrets は OS の資格情報マネージャ / 環境変数経由で渡し、設定ファイルにはキー名のみ書く。
+会話に貼った値は入力履歴 `~/.claude/history.jsonl` と会話記録 `~/.claude/projects/*/*.jsonl` に残る。`settings.local.json`（`~/.claude/` と `<project>/.claude/` のどちらも）の `env` に素のリテラルで書いた値も同じ経路で残りうるうえ、バックアップ・同期経路で漏れる。secrets は OS の資格情報マネージャ / 環境変数経由で渡し、設定ファイルにはキー名のみ書く。
 
 ## AGENTS.md を読ませない設定
 
