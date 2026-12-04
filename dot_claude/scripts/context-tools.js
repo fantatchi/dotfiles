@@ -176,7 +176,8 @@ function archive(root, { dryRun = false, today = localToday() } = {}) {
     .sort((a, b) => b.e.date.localeCompare(a.e.date) || a.i - b.i).map(x => x.e);
   const add = sorted.flatMap(e => e.lines);
   let arc;
-  if (fs.existsSync(arcFile)) {
+  const arcExisted = fs.existsSync(arcFile);
+  if (arcExisted) {
     arc = readText(arcFile);
     const a = arc.lines.indexOf(ANCHOR);
     if (a < 0) throw new Error(`${ARCHIVE_NAME} に ${ANCHOR} が無いため中止（手で消した場合は戻す）`);
@@ -191,6 +192,8 @@ function archive(root, { dryRun = false, today = localToday() } = {}) {
 
   // 計算中に他の writer が書いていたら中止する
   if (fs.readFileSync(ctxFile, 'utf8') !== ctx.raw) throw new Error('context.md が処理中に更新されたため中止');
+  const arcNow = fs.existsSync(arcFile) ? fs.readFileSync(arcFile, 'utf8') : null;
+  if (arcNow !== (arcExisted ? arc.raw : null)) throw new Error('context-archive.md が処理中に更新されたため中止');
   writeAtomic(arcFile, arc.lines, arc);
   writeAtomic(ctxFile, newCtx, ctx);
   return result;
