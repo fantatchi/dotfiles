@@ -25,6 +25,8 @@ if [ "${1:-}" = "--inner" ]; then
     cwd="$(readlink "$p/cwd" 2>/dev/null || true)"
     case "$cwd" in "$projdir"|"$projdir"/*) ;; *) continue ;; esac
     comm="$(cat "$p/comm" 2>/dev/null || true)"
+    # a resident `claude remote-control` (claude-rc.service) may live here; it is not an interactive agent
+    case "$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)" in *" remote-control"*) continue ;; esac
     case "$comm" in
       claude|codex|agy)
         # ignore processes that are children of this tmux pane (none yet at this point)
@@ -80,6 +82,8 @@ for p in /proc/[0-9]*; do
   cwd="$(readlink "$p/cwd" 2>/dev/null || true)"
   case "$cwd" in "$projdir"|"$projdir"/*) ;; *) continue ;; esac
   comm="$(cat "$p/comm" 2>/dev/null || true)"
+  # a resident `claude remote-control` (claude-rc.service) may live here; it is not an interactive agent
+  case "$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)" in *" remote-control"*) continue ;; esac
   case "$comm" in
     claude|codex|agy)
       echo "muse-run: local interactive $comm in $projdir" >&2; exit 75 ;;
