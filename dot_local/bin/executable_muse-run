@@ -25,7 +25,7 @@ if [ "${1:-}" = "--inner" ]; then
     cwd="$(readlink "$p/cwd" 2>/dev/null || true)"
     case "$cwd" in "$projdir"|"$projdir"/*) ;; *) continue ;; esac
     comm="$(cat "$p/comm" 2>/dev/null || true)"
-    # a resident `claude remote-control` (claude-rc.service) may live here; it is not an interactive agent
+    # a `claude remote-control` server (if one is started here) is not an interactive agent
     case "$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)" in *" remote-control"*) continue ;; esac
     case "$comm" in
       claude|codex|agy)
@@ -61,7 +61,7 @@ if [ "${1:-}" = "--inner" ]; then
 fi
 
 # --- outer mode ---
-# sessions spawned by Remote Control inherit TMUX (the rc server); always use the default server
+# sessions spawned by Remote Control inside tmux inherit TMUX; always use the default server
 unset TMUX
 if [ $# -ne 3 ]; then
   echo "usage: muse-run <claude|codex|agy> <project> <prompt-file>" >&2; exit 64
@@ -82,7 +82,7 @@ for p in /proc/[0-9]*; do
   cwd="$(readlink "$p/cwd" 2>/dev/null || true)"
   case "$cwd" in "$projdir"|"$projdir"/*) ;; *) continue ;; esac
   comm="$(cat "$p/comm" 2>/dev/null || true)"
-  # a resident `claude remote-control` (claude-rc.service) may live here; it is not an interactive agent
+  # a `claude remote-control` server (if one is started here) is not an interactive agent
   case "$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)" in *" remote-control"*) continue ;; esac
   case "$comm" in
     claude|codex|agy)
