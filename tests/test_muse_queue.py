@@ -33,7 +33,7 @@ if mode in ('done', 'needs_confirmation'):
     events = {
         'claude': {'type': 'result', 'result': message, 'extra': True},
         'codex': {'type': 'item.completed', 'item': {'type': 'agent_message', 'text': message}},
-        'agy': {'event': 'result', 'result': message},
+        'agy': {'event': 'result', 'result': {'status': 'SUCCESS', 'response': message}},
     }
     log.write_text(json.dumps(events[agent], ensure_ascii=False) + '\\n', encoding='utf-8')
     row = {'agent': agent, 'project': project, 'exit_code': 0, 'status': mode, 'log': str(log)}
@@ -113,9 +113,13 @@ exec "$@"
                 result = self.result(job)
                 self.assertEqual(result["status"], "done")
                 self.assertTrue(self.path("done", job).exists())
-                self.assertEqual(result["agent_result"].get("result", result["agent_result"].get("text")), expected)
+                output = result["agent_result"].get("result", result["agent_result"].get("text"))
+                if isinstance(output, dict):
+                    output = output["response"]
+                self.assertEqual(output, expected)
                 self.assertEqual(result["log"], result["run"]["log"])
-                self.assertIn(expected, self.path("results", job).with_suffix(".md").read_text())
+                markdown = self.path("results", job).with_suffix(".md").read_text()
+                self.assertIn(f"## agent の最終出力\n\n```\n{expected}\n```", markdown)
                 self.assertEqual(json.loads(self.command("muse-submit", "--wait", job, "--timeout", "0")), result)
 
     def test_systemd_detaches_muse_run_into_scope(self):

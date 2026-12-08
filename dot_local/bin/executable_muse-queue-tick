@@ -108,6 +108,9 @@ def finish(path, job, status, *, run=None, reason=None):
     md = json.dumps(result, ensure_ascii=False, indent=2)
     message = result["agent_result"] or {}
     output = message.get("text", message.get("result"))
+    if isinstance(output, dict):
+        # agy は result の中の response に最終出力を入れる。
+        output = output.get("response")
     body = f"# {job_id}\n\n状態 {status}\n\n"
     if isinstance(output, str) and output:
         body += f"## agent の最終出力\n\n{code_block(output)}\n\n"
