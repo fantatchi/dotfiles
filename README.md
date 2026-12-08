@@ -18,6 +18,8 @@ macOS では事前に [Homebrew](https://brew.sh/) が必要（hook 依存の `j
 - [作業ログ・メモを Obsidian に記録・配信する (/obsidian-*)](#作業ログメモを-obsidian-に記録配信する-obsidian-)
 - [環境セットアップの注意点（Windows / WSL）](#環境セットアップの注意点windows--wsl)
 - [Codex 設定を他 PC に展開する](#codex-設定を他-pc-に展開する)
+- [Muse ホスト（muse_host）](#muse-ホストmuse_host)
+- [新しい PC・OS へ移すときの注意点](#新しい-pcos-へ移すときの注意点)
 
 ## クイックスタート
 
@@ -33,6 +35,8 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply fantatchi
 chezmoi init --apply fantatchi
 ```
 
+初回の `init` で「Enable Muse on this host」（`muse_host`）を 1 回だけ聞かれる。Muse の遠隔作業基盤を置くホスト以外は既定の `false` のままにする（[Muse ホスト（muse_host）](#muse-ホストmuse_host) を参照）。答えは `~/.config/chezmoi/chezmoi.toml` に残り、2 回目以降は聞かれない。TTY の無い環境では `chezmoi init --promptBool "Enable Muse on this host=false"` のように質問の文言で渡す（キー名の `muse_host=...` では渡せない）。
+
 `/obsidian-*` 系スキルを使う場合は別途 `~/ObsidianVault` の配置が必要（[作業ログ・メモを Obsidian に記録・配信する](#作業ログメモを-obsidian-に記録配信する-obsidian-) を参照）。Vault 未配置でも `chezmoi apply` は警告を出して継続する（他の依存 — macOS の Homebrew など — が未解決の場合は apply が中断する）。
 
 ## 含まれるもの
@@ -42,11 +46,12 @@ chezmoi init --apply fantatchi
 | zsh | `.zshrc`, `.zsh/` | oh-my-zsh（プラグイン: git のみ） |
 | vim | `.vimrc`, `.vim/` | プラグインレス |
 | Claude Code | `.claude/` | 設定・スキル・mod・hook スクリプト |
-| Codex | `.codex/`, `.agents/skills/` | 作業規約・hooks・ユーザー Skill（[Codex 設定を他 PC に展開する](#codex-設定を他-pc-に展開する) を参照） |
-| Gemini / Antigravity | `.gemini/AGENTS.md` | `~/AGENTS.md`（共通の作業規約）へのシンボリックリンク |
-| Muse 用ラッパー | `.local/bin/muse-run`, `muse-status`, `muse-usage` | ホスト名 `A8` の Linux（WSL）にだけ配る（`.chezmoiignore` の条件） |
+| Codex | `.codex/`, `.agents/skills/` | 作業規約・hooks（`hooks.json`）・ユーザー Skill（[Codex 設定を他 PC に展開する](#codex-設定を他-pc-に展開する) を参照） |
+| Gemini / Antigravity | `.gemini/AGENTS.md` | agy 向けの作業規約（実体ファイル。Claude の `CLAUDE.md`・Codex の `AGENTS.md` とほぼ同じ内容なので、規約を変えるときは 3 つとも直す） |
+| Muse 一式 | `.local/bin/muse-*`、`.local/lib/muse-queue/`、`.config/systemd/user/muse-queue-tick.*`、`.claude/muse/`（指示書・ひな形） | `muse_host` が true の Linux にだけ配る（`.chezmoiignore` の条件。[Muse ホスト（muse_host）](#muse-ホストmuse_host) を参照） |
+| Muse の固定プロンプト | `.muse/prompts/` の 6 件 | 定期タスク用。`.muse/prompts/` の残り（使い捨て・`queue/`）は管理外 |
 | 初回セットアップ | `run_once_install-packages.sh.tmpl` | oh-my-zsh・Claude Code などの導入（Windows 以外） |
-| テスト | `tests/` | hook スクリプトのテスト（chezmoi の配布対象外） |
+| テスト | `tests/` | hook スクリプトと muse-queue のテスト（chezmoi の配布対象外） |
 
 ## 環境別設定
 
@@ -130,6 +135,7 @@ Claude Code の `settings.json`・有効化済みプラグイン・このリポ�
 | `superpowers@claude-plugins-official` | 実装フローのプロセススキル群（brainstorming / writing-plans / systematic-debugging 等） |
 | `code-simplifier@claude-plugins-official` | 変更済みコードの整理・簡素化 |
 | `prompt-rail@oikon48` | セッション中のプロンプトを一覧するレール（クリックでその位置へ移動） |
+| `claude-security@anthropic-plugin-directory` | Claude Security（コードの脆弱性スキャン・修正パッチの作成） |
 
 セッション中のモデル切り替えは `/model sonnet` などを使用。
 
@@ -141,7 +147,7 @@ Claude Code の `settings.json`・有効化済みプラグイン・このリポ�
 | SessionStart | `context-inject` | `.claude/tasks.md` の Next・進行中の作業・判断メモ・handoff の要点を、セクションごとの上限つきで注入 |
 | UserPromptSubmit | `context-save-reminder` / `claude-md-audit-reminder` / `chezmoi-drift-reminder` | 保存・週次点検・chezmoi のドリフトを知らせる |
 | PostToolUse | `context-save-git-trigger` | `git commit`・`gh pr create` の後に `context-save` の実行を促す（対象リポジトリに `.claude/context.md` があり、直近 15 分に保存しておらず、commit は 120 秒以内のものに限る） |
-| Notification | `notification-hook` | 「確認が必要です」のデスクトップ通知（WSL は PowerShell 経由の BurntToast、macOS は osascript、Linux は notify-send） |
+| Notification | `notification-hook` | 「確認が必要です」のデスクトップ通知（WSL は PowerShell 経由の BurntToast、macOS は osascript、Linux は notify-send）。interop を止めた WSL（a8）では PowerShell を呼べないので通知は出ない |
 
 Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-inject` などを呼ぶ。
 
@@ -151,7 +157,7 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 |----------|------|
 | `/baseline-ui` † | Tailwind プロジェクトの UI ベースライン検証（アニメーション時間・タイポスケール・アクセシビリティ） |
 | `/cloud-solution-architect` † | Azure Architecture Center ベストプラクティスに基づくクラウドアーキテクト・ロール変換 |
-| `/context-load` † | `.claude/context.md` からコンテキストを復帰、同じプロジェクトの `.claude/tasks.md` の Next / Someday と `.claude/handoff.md`（他エージェントからの引き継ぎ）も提示 |
+| `/context-load` | `.claude/context.md` からコンテキストを復帰、同じプロジェクトの `.claude/tasks.md` の Next / Someday と `.claude/handoff.md`（他エージェントからの引き継ぎ）も提示 |
 | `/context-save` | プロジェクトの作業状態を `.claude/context.md` に保存（進行中の作業の完了 entry と 30 日超の entry を `context-tools.js` で `.claude/context-archive.md` へ原文のまま退避 + 20KB 注意 / 40KB 警告の 2 段サイズアラート）、次アクションを `tasks.md` の `## Next` に吸い上げ、`.claude/handoff.md` に Claude ↔ Codex の引き継ぎメモを書き出し |
 | `/eli5` † | 難解な概念・未知のコードベースを「大きな図と最小の言葉」だけの自己完結 HTML に変換し、scratchpad へ保存して `wslview` でブラウザ表示。外部リソース参照ゼロ・ブロック 3〜7 個・全体 300 字程度の制約付き。使い捨ての理解用で、残す文書は `/spec-writer` の担当 |
 | `/gtd-list` † | `~/ObsidianVault/00_meta/tasks.md` からタスクを表示 |
@@ -164,9 +170,9 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 | `/multi-persona-review` | 3〜5 人の専門ペルソナを並列 Agent で起動して読取専用レビューを行い、見落とし・別仮説・推奨アクションを統合 |
 | `/obsidian-daily` | GitHub アクティビティと作業ログからデイリーサマリーを生成（KPI 行・リポ別コミットグルーピング・作業ログ折り畳み callout の構成）。**複数 GH アカウント (`fantatchi` + `kentem-at-kato`) 対応**。Obsidian Core Daily notes テンプレ (`90_config/templates/daily_notes.md`) を SSOT として動的読み込み、Thino プラグインとの共存を考慮した `# Journal` セクション前提 |
 | `/obsidian-log` | 作業ログを Obsidian に記録（自動記録についてはセクション参照） |
-| `/obsidian-mail` † | デイリーサマリーを Gmail SMTP でメール送信（日報・週報。`/obsidian-mail daily\|weekly [YYYY-MM-DD]` で明示呼び出し、または火〜土 8:00 / 月 8:00 のローカル routine 経由） |
+| `/obsidian-mail` | デイリーサマリーを Gmail SMTP でメール送信（日報・週報。`/obsidian-mail daily\|weekly [YYYY-MM-DD]` で明示呼び出し、または火〜土 8:00 / 月 8:00 のローカル routine 経由） |
 | `/obsidian-resource` † | 調査メモ・参考リンク・ブログドラフトを Obsidian Vault に保存（`/obsidian-resource auto` でセッション内容から自動ドラフト化） |
-| `/agy-review` | Antigravity CLI（`agy -p`）の Gemini に、差分の外との整合（呼び出し元・同じ処理を持つ別箇所・PR / Issue の仕様・テスト）を読取専用でレビューさせ、Claude が裏取りして提示する。`/codex:adversarial-review`（差分そのもの）とは別の角度。会社リポジトリは送る前に毎回確認（手動専用） |
+| `/agy-review` † | Antigravity CLI（`agy -p`）の Gemini に、差分の外との整合（呼び出し元・同じ処理を持つ別箇所・PR / Issue の仕様・テスト）を読取専用でレビューさせ、Claude が裏取りして提示する。`/codex:adversarial-review`（差分そのもの）とは別の角度。会社リポジトリは送る前に毎回確認（手動専用） |
 | `/pr-review` | GitHub PR の URL または番号を渡すと、ブランチ切替・最新化、既存レビュー・discussion コメント取得、3-5 体のペルソナ並列レビュー、メインでの実コード裏取り、`.claude/reviews/pr-{NNN}-{branch-key}-{YYYY-MM-DD}.md` への所見草稿出力までを一気通貫で実施。投稿はしない（草稿のみ）。公式 `/code-review ultra` と棲み分け（本スキル=ローカル草稿・ペルソナ並列・MEMORY 運用ルール遵守、公式=inline 投稿）。投稿要否判断が残る所見はそのリポジトリの `.claude/tasks.md` への起票を提案（起票自体は `/context-save` の担当） |
 | `/session-review` † | セッション振り返り（CLAUDE.md への知見の追記・スキルの洗練）。権限レビューと判断メモ圧縮は 2026-11-11 に外した |
 | `/session-save` | 作業ログ記録とコンテキスト保存をまとめて実行する（アウトプット提案は 2026-11-06 に撤去。リソース化は手動の `/obsidian-resource`） |
@@ -311,6 +317,10 @@ Vault パスは `~/ObsidianVault` 固定。WSL では Windows 側の Vault へ�
 ```bash
 # WSL: Windows 側の Vault を使う例
 ln -s /mnt/c/Users/<username>/ObsidianVault ~/ObsidianVault
+# /etc/wsl.conf で /mnt/c を読み取り専用にした WSL（a8）では、Vault だけを書き込み可で重ねる。
+# /etc/fstab に次の 1 行を足し（zsh の echo は \U \f を解釈して壊すので printf で書く）、
+# wsl.conf の [automount] に mountFsTab = false を入れて systemd に mount させる
+#   C:\Users\<username>\ObsidianVault /mnt/c/Users/<username>/ObsidianVault drvfs rw,noatime,uid=1000,gid=1000 0 0
 
 # macOS: iCloud Drive の Vault を使う例
 ln -s "/Users/<username>/Library/Mobile Documents/iCloud~md~obsidian/Documents/ObsidianVault" ~/ObsidianVault
@@ -325,7 +335,7 @@ Vault が未配置でも `chezmoi apply` は警告を出して継続するが、
 | `/obsidian-log` | 作業履歴を記録。セッションの区切りに。「今日の作業を記録して」 |
 | `/obsidian-resource` | 調査メモ・参考リンク・ブログドラフトを保存。「この調査結果をメモして」「ブログ書いて」。引数 `auto` でセッション内容から自動ドラフト化 |
 | `/obsidian-daily` | デイリーサマリーを生成（KPI 行・リポ別コミットグルーピング・作業ログ折り畳み callout）。複数 GH アカウント (`fantatchi` + `kentem-at-kato`) 対応。Obsidian Core Daily notes テンプレを SSOT として動的読み込み、Thino との共存に `# Journal` セクション前提。「今日のまとめ」「デイリーサマリー」 |
-| `/obsidian-mail` | デイリーサマリーをメール送信（Gmail SMTP）。「日報メールして」「週報メール送って」。`disable-model-invocation: true` で自動発火しないため `/obsidian-mail daily\|weekly [YYYY-MM-DD]` で明示呼び出し。火〜土 8:00（daily）/ 月 8:00（weekly）の **ローカル routine** から呼ぶ前提（リモート routine は Vault に到達できない） |
+| `/obsidian-mail` | デイリーサマリーをメール送信（Gmail SMTP）。「日報メールして」「週報メール送って」。`/obsidian-mail daily\|weekly [YYYY-MM-DD]` で明示呼び出しする（`disable-model-invocation` は 2026-11 に外したが、送信の誤発火を避けるため明示呼び出しで使う）。火〜土 8:00（daily）/ 月 8:00（weekly）の **ローカル routine** から呼ぶ前提（リモート routine は Vault に到達できない） |
 
 **自動記録:**
 
@@ -383,6 +393,7 @@ Codex は、設定全体を共有せず、作業規約とユーザー Skill だ�
 | 共有 | `~/.codex/AGENTS.md` | chezmoi で配備 |
 | 共有 | `~/.agents/skills/` の全ユーザー Skill | chezmoi で配備。Codex のユーザー Skill 正規探索先 |
 | 共有 | `~/.codex/scripts/setup-windows-codex.ps1` | Windows 側リンク作成用 |
+| 共有 | `~/.codex/hooks.json` | chezmoi で配備。`~/.claude/scripts` の `context-inject` などを呼ぶ |
 | ローカル | `~/.codex/config*`、認証情報、セッション、ログ、キャッシュ、SQLite | chezmoi 管理外 |
 | ローカル | `~/.codex/skills/.system/` | Codex が OS ごとに提供・管理するため共有しない |
 
@@ -431,3 +442,44 @@ Claude Code の Stop hook（BurntToast トースト通知）が起動しない�
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 ```
+
+## Muse ホスト（muse_host）
+
+スマホの Muse から Tailscale SSH で入り、claude / codex / agy に作業させる遠隔作業基盤。今は a8 の WSL だけが `muse_host = true`。
+
+| 配るもの | 役割 |
+|---|---|
+| `~/.local/bin/muse-run` / `muse-status` / `muse-usage` | agent を tmux の中で非対話に起動する・状態を見る・使用量を見る |
+| `~/.local/bin/muse-submit`・`muse-queue-tick`、`~/.local/lib/muse-queue/` | ジョブキュー。`muse-submit` が `~/muse-queue/inbox` に置き、`muse-queue-tick` が回収・開始・掃除をする |
+| `~/.config/systemd/user/muse-queue-tick.{service,timer}` | tick を 30 秒ごとに起動する。unit が変わると `run_onchange_after_muse-queue-daemon-reload` が `daemon-reload` を実行する。enable は初回だけ手で行う（`systemctl --user enable --now muse-queue-tick.timer`） |
+| `~/.claude/muse/` | Muse 向け指示書とプロンプトのひな形。Muse が読む正本 |
+| `~/.muse/prompts/` の 6 件 | 定期タスクの固定プロンプト |
+
+- 指示書・ひな形・固定プロンプトは live を直接直さない。source を直して apply する（live の直接編集は次の apply で戻る）
+- **このリポジトリは公開されている**。Muse 一式に秘密の値・個人情報を書かない。完了通知の送り先 `~/.config/muse-queue/ntfy.env`（トピック名）は chezmoi の管理外で、ホストごとに手で置く
+- 設計と経緯は a8 の `~/work/muse-queue/docs/handoff-20261208.md`
+
+## 新しい PC・OS へ移すときの注意点
+
+`chezmoi init --apply` で戻るのは、このリポジトリで管理しているものだけ。次は別に用意する（2026-12-08 の棚卸し）。
+
+**chezmoi の管理外で、手で戻すもの:**
+
+- 設定: `~/.tmux.conf`、`~/.gitconfig`（email と gh の絶対パスを含む）、`~/.zshenv`、`~/.zshrc.local`、`~/.codex/config.toml`（マシン固有の絶対パスを含む）、agy の設定（`~/.gemini/antigravity-cli/settings.json` など）、`~/.claude/settings.local.json`、`~/.claude/scripts/vault-backup.sh`
+- 秘密情報: 各 agent と gh の認証、SSH・GPG の鍵、keyring（`obsidian-mail` の SMTP）、`~/.zshrc.local` のトークン、`~/.config/muse-queue/ntfy.env`。値をこのリポジトリに入れない（今後 Bitwarden から chezmoi のテンプレートで読む予定）
+- 状態: 各プロジェクトの `.claude/`（git の外）、`~/.claude/projects/`（memory）、`~/.muse/`（ログ・実行記録）、`~/muse-queue/`
+- パッケージ: apt / Homebrew、volta、uv、pip の `--user`、`~/.local/bin` に直接置いたバイナリ（`claude`・`codex`・`agy` など）。一覧を再現する仕組みはまだ無い
+- OS 側: `/etc/wsl.conf`（interop・automount）、`/etc/fstab`（Vault の重ねマウント）、tailscaled、`loginctl enable-linger`（ログインしていなくても user の systemd を動かす）
+
+**Muse ホストを移すとき（`muse_host = true` にするホスト）:**
+
+- 前提は Linux と systemd（user の timer、linger）、`tmux`・`jq`・`flock`、`/proc`。`muse-run` は `/proc/<pid>/cwd` と `flock` で対話中の agent とロックを見ている
+- `muse-queue-tick` は systemd の下で動くとき、`muse-run` を `systemd-run --user --scope` で包む。包まないと oneshot のサービスが終わるときに tmux ごと止められ、ジョブがすべて `busy` で終わる（2026-12-08 に a8 で実際に起きた）
+- 移したら、`muse-sandbox` に claude・codex・agy を 1 件ずつ `muse-submit` で流し、`~/muse-queue/results/` が `done` になるのを確かめる
+
+**macOS に移すとき（未対応。移すことが決まってから直す）:**
+
+- timer を launchd（`StartInterval`）に置き換え、tick の `detach()` に当たる切り離し（`AbandonProcessGroup` など）を用意する
+- `muse-run` の `/proc` と `flock` への依存をなくす
+- スキルの一部が GNU 版専用のオプション（`date -d`、`find -printf`）を使っている
+- 通知は osascript に分岐済み（`notification-hook`）。Windows 専用の `.chezmoiscripts/*.ps1.tmpl` は macOS では評価されない
