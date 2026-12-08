@@ -13,20 +13,16 @@
       "Bash(chezmoi:*)",
       "Bash(test:*)",
       "Bash(which:*)",
-      "Bash(command:*)",
       "Bash(wc:*)",
       "Bash(stat:*)",
       "Bash(file:*)",
       "Bash(date:*)",
       "Bash(tree:*)",
       "Bash(echo:*)",
-      "Bash(python:*)",
-      "Bash(node:*)",
       "Bash(codex:*)",
       "Bash(basename:*)",
       "Bash(gh:*)",
-      "Bash(uname:*)",
-      "Bash(wsl:*)"
+      "Bash(uname:*)"
     ],
     "deny": [
       "Read(**/.env)",
@@ -46,7 +42,6 @@
       "Read(~/.config/gh/hosts.yml)",
       "Read(~/.gemini/antigravity-cli/antigravity-oauth-token)"
     ],
-    "defaultMode": "auto",
     "ask": [
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
@@ -55,7 +50,8 @@
       "Bash(git branch -D:*)",
       "Bash(git reset --hard:*)",
       "Bash(git clean:*)"
-    ]
+    ],
+    "defaultMode": "auto"
   },
   "hooks": {
     "UserPromptSubmit": [
@@ -205,5 +201,12 @@
   "tui": "fullscreen",
   "theme": "dark",
   "agentPushNotifEnabled": true,
-  "skipAutoPermissionPrompt": true
+  "skipAutoPermissionPrompt": true,
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(supabase db push:*) in fantatchi/kabuto — migration apply, requires prior staging verification per project convention",
+      "Edit/Write on scripts/lib/execution_mode.py, scripts/scheduler/*.ps1, .env, .env.* in fantatchi/kabuto — live-mode gate files per .claude/rules/live-mode-lock.md"
+    ]
+  }
 }
