@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -338,8 +339,9 @@ def launch(path, job, active):
         write_json(path, job)
         path.replace(running)
         audit(job, "running")
-        command = os.environ.get("MUSE_RUN_CMD") or str(HOME / ".local/bin/muse-run")
-        rc = subprocess.run([command, job["agent"], job["project"], str(prompt)],
+        command = [os.environ.get("MUSE_RUN_CMD") or str(HOME / ".local/bin/muse-run"),
+                   job["agent"], job["project"], str(prompt)]
+        rc = subprocess.run(detach(command, job["id"]),
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
     except OSError as error:
         finish(running if running.exists() else path, job, "failed", reason=type(error).__name__)
@@ -350,6 +352,17 @@ def launch(path, job, active):
         handle_busy(running, job, reason="muse-run exited 75")
     else:
         finish(running, job, "failed", reason=f"muse-run exited {rc}")
+
+
+def detach(command, job_id):
+    # oneshot のサービスが終わると systemd は cgroup ごと止めるので、muse-run が起動する
+    # tmux サーバーを別の scope に入れて生かす。systemd の外（手動実行やテスト）では包まない。
+    # launchd へ移すときは、同じ役割を launchd 側で用意する（AbandonProcessGroup など）。
+    systemd_run = shutil.which("systemd-run")
+    if not os.environ.get("INVOCATION_ID") or not systemd_run:
+        return command
+    return [systemd_run, "--user", "--scope", "--quiet", "--collect",
+            "--unit", f"muse-run-{job_id}", *command]
 
 
 def handle_busy(running, job, *, reason):

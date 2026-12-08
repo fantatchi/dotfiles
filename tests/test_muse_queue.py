@@ -69,8 +69,17 @@ list-sessions)
 esac
 """)
         tmux.chmod(0o700)
+        scope = tools / "systemd-run"
+        scope.write_text("""#!/bin/sh
+printf '%s\\n' "$@" > "$HOME/systemd-run-args"
+while [ "$1" != "--unit" ]; do shift; done
+shift 2
+exec "$@"
+""")
+        scope.chmod(0o700)
         self.env = dict(os.environ, HOME=str(self.home), MUSE_QUEUE_HOME=str(self.queue),
                         MUSE_RUN_CMD=str(runner), PATH=f"{tools}:{os.environ['PATH']}")
+        self.env.pop("INVOCATION_ID", None)
         self.mode("active")
 
     def command(self, cmd, *args, **kwargs):
@@ -108,6 +117,21 @@ esac
                 self.assertEqual(result["log"], result["run"]["log"])
                 self.assertIn(expected, self.path("results", job).with_suffix(".md").read_text())
                 self.assertEqual(json.loads(self.command("muse-submit", "--wait", job, "--timeout", "0")), result)
+
+    def test_systemd_detaches_muse_run_into_scope(self):
+        self.mode("done")
+        job = self.submit()
+        self.tick()
+        self.assertFalse((self.home / "systemd-run-args").exists())
+        self.env["INVOCATION_ID"] = "test"
+        second = self.submit(project="two")
+        self.tick()
+        args = (self.home / "systemd-run-args").read_text().splitlines()
+        self.assertEqual(args[:6], ["--user", "--scope", "--quiet", "--collect", "--unit", f"muse-run-{second}"])
+        self.assertEqual(args[6:8], [self.env["MUSE_RUN_CMD"], "codex"])
+        self.tick()
+        self.assertEqual(self.result(job)["status"], "done")
+        self.assertEqual(self.result(second)["status"], "done")
 
     def test_busy_without_retry(self):
         self.mode("busy")
