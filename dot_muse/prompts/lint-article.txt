@@ -1,0 +1,23 @@
+takarabe-lab の記事の公開前 lint 点検をお願いします。対象は ai-concierge プロジェクトの次のファイルです（このプロジェクト muse-sandbox から絶対パスで読みます）。
+
+対象: /home/fantatchi/work/ai-concierge/apps/lab-web/content/articles/2026/2026-11-27-why-moans-seem-to-differ-by-country.md
+
+手順:
+1. 対象ファイルが存在するか確認する。無ければ status を failed にして理由を書く。
+2. 本文の抽出: 次の python スニペットと同等の処理で、frontmatter と「出典と確認日」節以降を除いた本文を /home/fantatchi/work/muse-sandbox/lint-2026-11-27-why-moans-seem-to-differ-by-country.body.md に書き出す。
+
+    import re, sys
+    s = open(SRC, encoding='utf-8').read()
+    if s.startswith('---'):
+        end = s.index('\n---', 3)
+        s = s[end+4:]
+    m = re.search(r'^##\s*出典と確認日', s, re.M)
+    if m: s = s[:m.start()]
+    open(DST, 'w', encoding='utf-8').write(s.strip() + '\n')
+
+3. lint の実行（lint のみ。本文や抽出元ファイルは絶対に書き換えない）:
+   python3 ~/.agents/skills/yomiyasu/scripts/yomiyasu_lint.py --doc-type article /home/fantatchi/work/muse-sandbox/lint-2026-11-27-why-moans-seem-to-differ-by-country.body.md
+   出力の全文を /home/fantatchi/work/muse-sandbox/lint-2026-11-27-why-moans-seem-to-differ-by-country.txt に保存する。
+4. 最終報告の JSON の summary に、候補の件数（出力のうち '^\s*L[0-9]+ \[' に一致する行の数）と、先頭の候補 3 件の行番号と種別を含める。status は done（候補 0 件でも done）。
+
+注意: 対象記事の修正・提案文の作成はしない。やるのは抽出と lint と結果の保存だけ。

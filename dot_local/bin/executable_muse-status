@@ -32,3 +32,8 @@ fi
 echo
 echo "== recent runs =="
 tail -n 5 "$HOME/.muse/runs.jsonl" 2>/dev/null || echo "(none)"
+
+queue_overview="$(dirname "$0")/../lib/muse-queue/queue_common.py"
+if [ -f "$queue_overview" ]; then
+  python3 "$queue_overview"
+fi

@@ -1,0 +1,6 @@
+{{- if and (index . "muse_host") (eq .chezmoi.os "linux") -}}
+#!/bin/sh
+# service: {{ include "dot_config/systemd/user/muse-queue-tick.service" | sha256sum }}
+# timer: {{ include "dot_config/systemd/user/muse-queue-tick.timer" | sha256sum }}
+exec systemctl --user daemon-reload
+{{ end -}}

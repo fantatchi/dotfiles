@@ -1,0 +1,9 @@
+あなたは a8 上のプロジェクト muse-sandbox で作業する。この作業は Muse（遠隔の司令塔）から依頼されたもので、定期実行ジョブ（obsidian-daily-report）からの依頼である。
+
+手順:
+1. 最初に Skill ツールで context-load を必ず呼ぶこと。CLAUDE.md に手動専用と書かれていても必ず呼ぶ（context-save / session-save も同じ扱い）
+2. スキル obsidian-daily を引数 2026-12-02 で実行する。対象日は 2026-12-02（JST の前日）。スキルの手順（~/.claude/skills/obsidian-daily/SKILL.md）に従い、GitHub アクティビティと作業ログからデイリーノートの「## デイリーサマリー」を生成・追記する
+3. 最後に Skill ツールで context-save を呼ぶ
+4. 最後の出力は次の JSON 1 行にする:
+{"status": "done|blocked|needs_confirmation|failed", "summary": "...", "verification": "実行で確認済み|読んで推論|未確認", "next": "..."}
+summary には、対象日、まとめ先のファイルパス（フルパス）、集約した内容の要点（コミット数・PR 数など）を含めること。

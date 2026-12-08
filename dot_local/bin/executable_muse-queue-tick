@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""Collect finished jobs and start eligible jobs once.
+
+Optional ntfy.env keys are NTFY_URL (endpoint), NTFY_TOPIC (appended to the
+URL if set), and NTFY_TOKEN (bearer token).
+"""
+import fcntl
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+from datetime import timedelta
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent / "lib/muse-queue"))
+from queue_common import AGENTS, HOME, JOB_ID, PROJECT, QUEUE, atomic_text, audit, now, timestamp, write_json
+
+MUSE = HOME / ".muse"
+RUNS = MUSE / "runs.jsonl"
+LOGS = MUSE / "logs"
+PROMPTS = MUSE / "prompts/queue"
+RETENTION = timedelta(days=30)
+STUCK_AFTER = timedelta(minutes=30)
+RETRY_INTERVAL = timedelta(minutes=15)
+
+
+def records(lines):
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            yield row
+
+
+def notify(job, status):
+    config = HOME / ".config/muse-queue/ntfy.env"
+    try:
+        settings = {}
+        for line in config.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.strip().removeprefix("export ").partition("=")
+            if sep and key in {"NTFY_URL", "NTFY_TOPIC", "NTFY_TOKEN"}:
+                words = shlex.split(value, comments=True)
+                if len(words) == 1:
+                    settings[key] = words[0]
+        url = settings.get("NTFY_URL", "").rstrip("/")
+        topic = settings.get("NTFY_TOPIC")
+        if topic and url:
+            url += "/" + topic
+        if not url.startswith(("https://", "http://")):
+            return
+        fields = {key: job.get(key) for key in ("id", "project", "agent")}
+        fields["status"] = status
+        request = Request(url, data=json.dumps(fields, ensure_ascii=False).encode(), method="POST")
+        if settings.get("NTFY_TOKEN"):
+            request.add_header("Authorization", "Bearer " + settings["NTFY_TOKEN"])
+        with urlopen(request, timeout=3):
+            pass
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError):
+        print("muse-queue-tick: notification failed", file=sys.stderr)
+
+
+def agent_result(agent, log):
+    if not log:
+        return None
+    try:
+        with Path(log).open(encoding="utf-8", errors="replace") as stream:
+            events = records(stream)
+            if agent == "codex":
+                result = None
+                for row in events:
+                    item = row.get("item")
+                    if (row.get("type") == "item.completed" and isinstance(item, dict)
+                            and item.get("type") == "agent_message"):
+                        result = item
+                return result
+            key = "type" if agent == "claude" else "event"
+            result = None
+            for event in events:
+                if event.get(key) == "result":
+                    result = event
+            return result
+    except OSError:
+        return None
+
+
+def code_block(text, language=""):
+    longest = max((len(part) for part in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}{language}\n{text}\n{fence}"
+
+
+def finish(path, job, status, *, run=None, reason=None):
+    job_id = job["id"]
+    log = run.get("log") if run else None
+    result = {"id": job_id, "project": job.get("project"), "agent": job.get("agent"),
+              "status": status, "run": run, "agent_result": agent_result(job.get("agent"), log),
+              "log": log, "reason": reason, "finished_at": now().isoformat()}
+    md = json.dumps(result, ensure_ascii=False, indent=2)
+    message = result["agent_result"] or {}
+    output = message.get("text", message.get("result"))
+    body = f"# {job_id}\n\n状態 {status}\n\n"
+    if isinstance(output, str) and output:
+        body += f"## agent の最終出力\n\n{code_block(output)}\n\n"
+    body += f"## 結果 JSON\n\n{code_block(md, 'json')}\n\nログ {log or 'なし'}\n"
+    atomic_text(QUEUE / "results" / f"{job_id}.md", body)
+    write_json(QUEUE / "results" / f"{job_id}.json", result)
+    archive(path, job_id, status)
+    audit(job, status, **({"reason": reason} if reason else {}))
+    notify(job, status)
+
+
+def archive(path, job_id, status):
+    os.utime(path, None)
+    directory = "done" if status in {"done", "needs_confirmation"} else "failed"
+    path.replace(QUEUE / directory / f"{job_id}.json")
+    (PROMPTS / f"{job_id}.txt").unlink(missing_ok=True)
+
+
+def existing_result(path, job_id):
+    result = QUEUE / "results" / f"{job_id}.json"
+    if not result.is_file():
+        return False
+    archive(path, job_id, json.loads(result.read_text(encoding="utf-8"))["status"])
+    return True
+
+
+def validate(path):
+    job = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(job, dict) or job.get("id") != path.stem or not JOB_ID.fullmatch(path.stem):
+        raise ValueError("invalid job id")
+    if not isinstance(job.get("agent"), str) or job["agent"] not in AGENTS:
+        raise ValueError("invalid agent")
+    project = job.get("project")
+    if not isinstance(project, str) or not PROJECT.fullmatch(project):
+        raise ValueError("invalid project")
+    work = (HOME / "work").resolve()
+    project_path = (work / project).resolve()
+    if project_path.parent != work or project_path.name != project or not project_path.is_dir():
+        raise ValueError("project is not an existing directory under ~/work")
+    if not isinstance(job.get("from"), str):
+        raise ValueError("invalid sender")
+    for key in ("created_at", "retry_until", "_next_attempt"):
+        if key == "created_at" or key in job:
+            try:
+                timestamp(job[key])
+            except (ValueError, TypeError, KeyError):
+                raise ValueError(f"invalid {key}") from None
+    if ("prompt" in job) == ("prompt_file" in job):
+        raise ValueError("exactly one prompt source is required")
+    if "prompt" in job and not isinstance(job["prompt"], str):
+        raise ValueError("invalid prompt")
+    if "prompt_file" in job:
+        value = job["prompt_file"]
+        if not isinstance(value, str) or not Path(value).is_absolute() or not Path(value).is_file():
+            raise ValueError("prompt file must be an existing absolute path")
+    return job
+
+
+def invalid(path, error):
+    job = {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            if isinstance(data.get("agent"), str) and data["agent"] in AGENTS:
+                job["agent"] = data["agent"]
+            if isinstance(data.get("project"), str) and PROJECT.fullmatch(data["project"]):
+                job["project"] = data["project"]
+    except (OSError, ValueError):
+        pass
+    job["id"] = path.stem if JOB_ID.fullmatch(path.stem) else now().strftime("%Y%m%dT%H%M%S-") + os.urandom(2).hex()
+    reason = str(error) if type(error) is ValueError else type(error).__name__
+    finish(path, job, "failed", reason=reason)
+
+
+def runs_cursor():
+    try:
+        info = RUNS.stat()
+        return [info.st_dev, info.st_ino, info.st_size]
+    except FileNotFoundError:
+        return [None, None, 0]
+
+
+def matches_log(job, value):
+    if not isinstance(value, str):
+        return False
+    path = Path(value)
+    return (path.parent == LOGS and path.name.endswith(f"-{job['project']}-{job['agent']}.log")
+            and path.name not in job["_prior_logs"])
+
+
+def find_run(job):
+    try:
+        with RUNS.open("rb") as stream:
+            info = os.fstat(stream.fileno())
+            dev, inode, offset = job["_runs_cursor"]
+            if (info.st_dev, info.st_ino) == (dev, inode) and info.st_size >= offset:
+                stream.seek(offset)
+            for row in records(line.decode("utf-8", errors="replace") for line in stream
+                               if line.endswith(b"\n")):
+                if (row.get("project") == job["project"] and row.get("agent") == job["agent"]
+                        and matches_log(job, row.get("log"))):
+                    return row
+    except FileNotFoundError:
+        pass
+    return None
+
+
+def session_name(project):
+    return "muse-" + project.replace(".", "_").replace(":", "_")
+
+
+def tmux_sessions():
+    env = os.environ.copy()
+    env.pop("TMUX", None)
+    try:
+        result = subprocess.run(["tmux", "list-sessions", "-F", "#{session_name}"],
+                                env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                text=True)
+    except FileNotFoundError:
+        return set()
+    return {name for name in result.stdout.splitlines() if name.startswith("muse-")}
+
+
+def session_exists(project):
+    env = os.environ.copy()
+    env.pop("TMUX", None)
+    try:
+        return subprocess.run(["tmux", "has-session", "-t", "=" + session_name(project)],
+                              env=env, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode == 0
+    except FileNotFoundError:
+        return False
+
+
+def collect():
+    active = []
+    for path in sorted((QUEUE / "running").glob("*.json")):
+        if existing_result(path, path.stem):
+            continue
+        try:
+            job = json.loads(path.read_text(encoding="utf-8"))
+            if (job["id"] != path.stem or not JOB_ID.fullmatch(path.stem)
+                    or job["agent"] not in AGENTS or not PROJECT.fullmatch(job["project"])
+                    or not isinstance(job["_prior_logs"], list)
+                    or not isinstance(job["_runs_cursor"], list) or len(job["_runs_cursor"]) != 3
+                    or not isinstance(job["_runs_cursor"][2], int)):
+                raise ValueError("invalid running job")
+            timestamp(job["_started_at"])
+        except (ValueError, OSError, TypeError, KeyError) as error:
+            invalid(path, error)
+            continue
+        run = find_run(job)
+        session = session_exists(job["project"]) if not run else False
+        if not run and not session:
+            # muse-run can append its last line while tmux is being checked.
+            run = find_run(job)
+        if run:
+            status = run.get("status")
+            if status not in ("done", "failed", "needs_confirmation"):
+                status = "done" if run.get("exit_code") == 0 and status != "blocked" else "failed"
+            finish(path, job, status, run=run)
+        elif not session:
+            logs = LOGS.glob(f"*-{job['project']}-{job['agent']}.log")
+            if any(matches_log(job, str(log)) for log in logs):
+                finish(path, job, "interrupted", reason="no tmux session or matching run")
+            else:
+                handle_busy(path, job, reason="no tmux session, matching run or new log")
+        else:
+            last_update = timestamp(job["_started_at"]).timestamp()
+            for log in LOGS.glob(f"*-{job['project']}-{job['agent']}.log"):
+                if matches_log(job, str(log)):
+                    try:
+                        last_update = max(last_update, log.stat().st_mtime)
+                    except FileNotFoundError:
+                        pass
+            if now().timestamp() - last_update >= STUCK_AFTER.total_seconds():
+                if not job.get("_stuck"):
+                    job["_stuck"] = True
+                    write_json(path, job)
+                    audit(job, "stuck")
+                    notify(job, "stuck")
+            active.append(job)
+    return active
+
+
+def start_jobs(active):
+    pending = []
+    for path in (QUEUE / "inbox").glob("*.json"):
+        if existing_result(path, path.stem):
+            continue
+        try:
+            job = validate(path)
+        except (OSError, ValueError, RuntimeError) as error:
+            invalid(path, error)
+            continue
+        pending.append((timestamp(job["created_at"]), path, job))
+    for _, path, job in sorted(pending):
+        deadline = timestamp(job["retry_until"]) if "retry_until" in job else None
+        if deadline and now() >= deadline:
+            finish(path, job, "expired", reason="retry deadline passed")
+            continue
+        if "_next_attempt" in job and now() < timestamp(job["_next_attempt"]):
+            continue
+        queued_sessions = {session_name(item["project"]) for item in active}
+        if len(queued_sessions | tmux_sessions()) >= 2 or session_name(job["project"]) in queued_sessions:
+            continue
+        # 直接実行のエージェントは判別できないため、claude の上限はキュー経由だけを数える。
+        if job["agent"] == "claude" and any(item["agent"] == "claude" for item in active):
+            continue
+        launch(path, job, active)
+
+
+def launch(path, job, active):
+    prompt = job.get("prompt_file")
+    running = QUEUE / "running" / path.name
+    try:
+        if prompt is None:
+            PROMPTS.mkdir(parents=True, exist_ok=True)
+            prompt = PROMPTS / f"{job['id']}.txt"
+            atomic_text(prompt, job["prompt"])
+        prompt = Path(prompt).resolve(strict=True)
+        # muse-run embeds this path in a single-quoted tmux shell command.
+        if "'" in str(prompt):
+            finish(path, job, "failed", reason="prompt path contains an unsupported quote")
+            return
+        job["_started_at"] = now().isoformat()
+        job["_prior_logs"] = [log.name for log in LOGS.glob(f"*-{job['project']}-{job['agent']}.log")]
+        job["_runs_cursor"] = runs_cursor()
+        write_json(path, job)
+        path.replace(running)
+        audit(job, "running")
+        command = os.environ.get("MUSE_RUN_CMD") or str(HOME / ".local/bin/muse-run")
+        rc = subprocess.run([command, job["agent"], job["project"], str(prompt)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    except OSError as error:
+        finish(running if running.exists() else path, job, "failed", reason=type(error).__name__)
+        return
+    if rc == 0:
+        active.append(job)
+    elif rc == 75:
+        handle_busy(running, job, reason="muse-run exited 75")
+    else:
+        finish(running, job, "failed", reason=f"muse-run exited {rc}")
+
+
+def handle_busy(running, job, *, reason):
+    deadline = timestamp(job["retry_until"]) if "retry_until" in job else None
+    attempt = now()
+    if deadline and attempt < deadline:
+        for key in ("_started_at", "_prior_logs", "_runs_cursor", "_stuck"):
+            job.pop(key, None)
+        job["_next_attempt"] = (attempt + RETRY_INTERVAL).isoformat()
+        write_json(running, job)
+        running.replace(QUEUE / "inbox" / running.name)
+        (PROMPTS / f"{job['id']}.txt").unlink(missing_ok=True)
+        audit(job, "retry_scheduled", next_attempt=job["_next_attempt"])
+    else:
+        finish(running, job, "expired" if deadline else "busy", reason=reason)
+
+
+def cleanup():
+    cutoff = time.time() - RETENTION.total_seconds()
+    for name in ("done", "results", "failed"):
+        for path in (QUEUE / name).iterdir():
+            if path.is_file() and path.suffix in {".json", ".md"} and path.stat().st_mtime < cutoff:
+                path.unlink()
+
+
+def main():
+    os.umask(0o077)
+    QUEUE.mkdir(parents=True, exist_ok=True)
+    # flock is released on process death, allowing an orphaned mkdir lock to be recovered.
+    with (QUEUE / ".tick.guard").open("a") as guard:
+        try:
+            fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        lock = QUEUE / ".tick.lock"
+        try:
+            lock.mkdir()
+        except FileExistsError:
+            lock.rmdir()
+            lock.mkdir()
+        try:
+            for state in ("inbox", "running", "done", "results", "failed"):
+                (QUEUE / state).mkdir(exist_ok=True)
+            start_jobs(collect())
+            cleanup()
+        finally:
+            lock.rmdir()
+
+
+if __name__ == "__main__":
+    main()

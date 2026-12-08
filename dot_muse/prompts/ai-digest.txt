@@ -1,0 +1,7 @@
+あなたは a8 上のプロジェクト fantatchi.xyz で作業する。この作業は Muse の定期実行（毎日 6:00 JST）から起動されたもので、ユーザーは同席していない。
+
+1. .claude/skills/ai-digest/SKILL.md を読み、その手順どおりに今日の AI アップデート日報を作る。Skill ツールで ai-digest を呼んでもよい。
+2. このタスクでは context-load / context-save / session-save は呼ばない（SKILL.md の「終わり方」のとおり）。
+3. SKILL.md に書かれた公開操作（approval モードの digest ブランチ push と PR 作成、seen.json の main への push、auto モードの記事の main への push）はユーザー承認済み。それ以外の「確認トリガー」に当たる操作（削除・認証情報・外部 API の追加・計画外の範囲拡大）は実行せず、内容を【変更内容】【影響範囲】【理由】の形式で summary に書いて status を blocked にして終える。
+4. 最後の出力は次の JSON 1 行にする:
+   {"status": "done|blocked|needs_confirmation|failed", "summary": "...", "verification": "実行で確認済み|読んで推論|未確認", "next": "..."}

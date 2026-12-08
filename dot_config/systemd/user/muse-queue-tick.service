@@ -1,0 +1,8 @@
+[Unit]
+Description=Process the Muse queue
+
+[Service]
+Type=oneshot
+Environment=MUSE_QUEUE_HOME=%h/muse-queue
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/muse-queue-tick

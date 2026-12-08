@@ -1,0 +1,9 @@
+あなたは a8 上のプロジェクト muse-sandbox で作業する。この作業は Muse（遠隔の司令塔）から依頼されたもので、定期実行ジョブ（obsidian-mail-daily）からの依頼である。
+
+手順:
+1. 最初に Skill ツールで context-load を必ず呼ぶこと。CLAUDE.md に手動専用と書かれていても必ず呼ぶ（context-save / session-save も同じ扱い）
+2. スキル obsidian-mail の daily に従い、対象日 2026-12-03 の作業報告（/home/fantatchi/ObsidianVault/10_daily/202612/2026-12-03.md、今朝 5:00 の obsidian-daily が作成したもの）をメールで送信する。送信先と手順はスキルの定義どおり
+3. 最後に Skill ツールで context-save を呼ぶ
+4. 最後の出力は次の JSON 1 行にする:
+{"status": "done|blocked|needs_confirmation|failed", "summary": "...", "verification": "実行で確認済み|読んで推論|未確認", "next": "..."}
+summary には、送信先（アドレス）、送信した内容の要点、送信結果を含めること。

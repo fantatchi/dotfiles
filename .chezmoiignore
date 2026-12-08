@@ -19,7 +19,21 @@ tests/**
 .claude/skills/*/.claude-plugin/types/**
 .claude/skills/*/tsconfig.json
 
-# Muse 用のラッパー（muse-run / muse-status / muse-usage）は a8 の WSL だけに配る
-{{ if or (ne .chezmoi.hostname "A8") (ne .chezmoi.os "linux") }}
+# Muse は有効にした Linux ホストに配る
+{{ if not (and (index . "muse_host") (eq .chezmoi.os "linux")) }}
 .local/bin/muse-*
+.local/lib/muse-queue
+.local/lib/muse-queue/**
+.config/systemd/user/muse-queue-tick.*
+.claude/muse
+.claude/muse/**
 {{ end }}
+
+.muse/prompts/*
+.muse/prompts/*/**
+!.muse/prompts/ai-digest.txt
+!.muse/prompts/claude-kabuto-daily.txt
+!.muse/prompts/claude-yoroi-daily.txt
+!.muse/prompts/claude-obsidian-daily.txt
+!.muse/prompts/claude-obsidian-mail-daily.txt
+!.muse/prompts/lint-article.txt

@@ -1,0 +1,10 @@
+あなたは a8 上のプロジェクト yoroi で作業する。この作業は Muse（遠隔の司令塔）から依頼されたもので、定期実行ジョブ（yoroi-daily-screening）からの依頼である。
+
+手順:
+1. 最初に Skill ツールで context-load を必ず呼ぶこと。CLAUDE.md に手動専用と書かれていても必ず呼ぶ（context-save / session-save も同じ扱い）
+2. スキル yoroi-daily-screening の手順どおりに、直近の米国市場（ET）引け分＝2026-12-02（水）の米国市場クローズ分を対象に日次スクリーニングを実行する
+3. 記録と commit はスキルの手順どおりに行う。判断が必要な項目（見送り・条件変更など）があれば、決めずに報告に含める
+4. 最後に Skill ツールで context-save を呼ぶ
+5. 最後の出力は次の JSON 1 行にする:
+{"status": "done|blocked|needs_confirmation|failed", "summary": "...", "verification": "実行で確認済み|読んで推論|未確認", "next": "..."}
+summary には、暴落枠の状態（S&P 500 の高値からの下落率）、母集団と通過・新規の件数、買い推奨の有無、再提示された候補、記録した commit、判断が必要な項目とその判断材料を含めること。
