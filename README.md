@@ -456,7 +456,8 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 | `~/.muse/prompts/` の 6 件 | 定期タスクの固定プロンプト |
 
 - 指示書・ひな形・固定プロンプトは live を直接直さない。source を直して apply する（live の直接編集は次の apply で戻る）
-- **このリポジトリは公開されている**。Muse 一式に秘密の値・個人情報を書かない。完了通知の送り先 `~/.config/muse-queue/ntfy.env`（トピック名）は chezmoi の管理外で、ホストごとに手で置く
+- **このリポジトリは公開されている**。Muse 一式に秘密の値・個人情報を書かない
+- ジョブの完了は `~/muse-queue/results/` をポーリングして知る。`muse-queue-tick` は `~/.config/muse-queue/ntfy.env` があれば ntfy に完了を送る作りだが、受け手がいないので 2026-12-08 に止めた（ファイルを置いていない）
 - 設計と経緯は a8 の `~/work/muse-queue/docs/handoff-20261208.md`
 
 ## 新しい PC・OS へ移すときの注意点
@@ -466,7 +467,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 **chezmoi の管理外で、手で戻すもの:**
 
 - 設定: `~/.tmux.conf`、`~/.gitconfig`（email と gh の絶対パスを含む）、`~/.zshenv`、`~/.zshrc.local`、`~/.codex/config.toml`（マシン固有の絶対パスを含む）、agy の設定（`~/.gemini/antigravity-cli/settings.json` など）、`~/.claude/settings.local.json`、`~/.claude/scripts/vault-backup.sh`
-- 秘密情報: 各 agent と gh の認証、SSH・GPG の鍵、keyring（`obsidian-mail` の SMTP）、`~/.zshrc.local` のトークン、`~/.config/muse-queue/ntfy.env`。値をこのリポジトリに入れない（今後 Bitwarden から chezmoi のテンプレートで読む予定）
+- 秘密情報: 各 agent と gh の認証、SSH・GPG の鍵、keyring（`obsidian-mail` の SMTP）、`~/.zshrc.local` のトークン。値をこのリポジトリに入れない（今後 Bitwarden から chezmoi のテンプレートで読む予定）
 - 状態: 各プロジェクトの `.claude/`（git の外）、`~/.claude/projects/`（memory）、`~/.muse/`（ログ・実行記録）、`~/muse-queue/`
 - パッケージ: apt / Homebrew、volta、uv、pip の `--user`、`~/.local/bin` に直接置いたバイナリ（`claude`・`codex`・`agy` など）。一覧を再現する仕組みはまだ無い
 - OS 側: `/etc/wsl.conf`（interop・automount）、`/etc/fstab`（Vault の重ねマウント）、tailscaled、`loginctl enable-linger`（ログインしていなくても user の systemd を動かす）
