@@ -22,7 +22,9 @@
       "Bash(codex:*)",
       "Bash(basename:*)",
       "Bash(gh:*)",
-      "Bash(uname:*)"
+      "Bash(uname:*)",
+      "Bash(npm view *)",
+      "Bash(npm ls *)"
     ],
     "deny": [
       "Read(**/.env)",
