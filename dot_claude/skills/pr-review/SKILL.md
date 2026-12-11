@@ -2,7 +2,7 @@
 name: pr-review
 description: 'GitHub PR の URL または番号を渡すと、ブランチ切替・最新化、既存レビュー・discussion コメント取得、3-5 体のペルソナ並列レビュー、メインでの実コード裏取り、`.claude/reviews/` への所見草稿出力、確認のうえ自分にだけ見える pending レビューコメントの作成までを一気通貫で行う（submit はしない）。「PR レビュー」「<PR URL> を見て」「<番号> 番見て」「これマージしていい？」「ペルソナで PR 見て」等の依頼で使う。submit まで含めて GitHub へ投稿したいなら公式 /code-review を使う。'
 argument-hint: '<PR URL or PR番号>'
-allowed-tools: Agent, Read, Glob, Grep, Bash(git:*), Bash(gh:*), Write, AskUserQuestion, EnterWorktree, ExitWorktree
+allowed-tools: Agent, Read, Glob, Grep, Bash(git:*), Bash(gh:*), Write, AskUserQuestion, ExitWorktree
 ---
 
 # PR Review
@@ -13,8 +13,8 @@ allowed-tools: Agent, Read, Glob, Grep, Bash(git:*), Bash(gh:*), Write, AskUserQ
 
 ### Phase 1: 取得
 
-0. **レビュー用 worktree へ入る**: レビューは必ず土台（`~/.claude/skills/shared/project-root.md`）の `.claude/worktrees/review/` で行い、開発用の worktree の中身は切り替えない（Codex と共有している作業場所まで替わるため。2026-11-27 に cloud-cmp を「土台 + worktree」構成にした）。土台は開発に使わず、release（無ければ PR の base ブランチ）の最新で BE を動かす場所で、対象ブランチに切り替えるのはユーザーが「土台で起動したい」と言ったときだけ（3-2・3-3。2026-12-07 ユーザー判断）。今の作業場所がそこでなければ `EnterWorktree(path=<土台>/.claude/worktrees/review)` で入る。**review の worktree が無いリポジトリでは、今いる場所で切り替えず、AskUserQuestion で「作る（`git worktree add --detach <土台>/.claude/worktrees/review`。依存のインストールは別途要る）／今いる場所で行う／中止」を聞く**。終わっても自分からは戻らない（ユーザーが「戻って」と言ったら `ExitWorktree(keep)`）
-1. **未コミット変更チェック**: `git status --porcelain` で**追跡対象の modified / staged**があれば中断。「未コミット変更があります。コミット or stash 後に再実行してください」とユーザーに依頼。submodule 由来の untracked（`ks-react-components/` 等）は無視する（cloud-cmp 系の常態）
+0. **レビュー用 worktree を外から使う**: レビューは必ず土台（`~/.claude/skills/shared/project-root.md`）の `.claude/worktrees/review/` で行い、開発用の worktree の中身は切り替えない（Codex と共有している作業場所まで替わるため。2026-11-27 に cloud-cmp を「土台 + worktree」構成にした）。土台は開発に使わず、release（無ければ PR の base ブランチ）の最新で BE を動かす場所で、対象ブランチに切り替えるのはユーザーが「土台で起動したい」と言ったときだけ（3-2・3-3。2026-12-07 ユーザー判断）。**`EnterWorktree` では入らない**。セッションは土台に置いたまま、review の worktree（以下 `<R>`）は外から操作する: git は `git -C <R> …`（または 1 回の Bash の中で `cd <R> && …`。Bash の cwd は呼び出しごとに土台へ戻る）、ファイルは `<R>` からの絶対パスで Read / Grep する。以降の手順の git コマンドは、`-C <土台>` と書いたもの以外はすべて `<R>` で打つ。ペルソナと掃討の Agent にも `<R>` の絶対パスを渡す。セッションが既に `EnterWorktree` で別の worktree に入っている（土台の `git -C` が拒否される）ときは、「土台へ戻ってよいか」を 1 回聞き、了承を得てから `ExitWorktree(keep)` する。EnterWorktree で入ると、土台の ff（3-2）・`.env` の確認（3.5）・所見の Write（Phase 5）・context-save がハーネスに拒否される（2026-12-08・12-11 に発生。2026-12-11 ユーザー判断）。**review の worktree が無いリポジトリでは、今いる場所で切り替えず、AskUserQuestion で「作る（`git worktree add --detach <土台>/.claude/worktrees/review`。依存のインストールは別途要る）／今いる場所で行う／中止」を聞く**。終わっても `<R>` の取り出しは戻さない
+1. **未コミット変更チェック**: `git -C <R> status --porcelain` で**追跡対象の modified / staged**があれば中断。「未コミット変更があります。コミット or stash 後に再実行してください」とユーザーに依頼。submodule 由来の untracked（`ks-react-components/` 等）は無視する（cloud-cmp 系の常態）
 2. **引数パース**: URL / 番号のみ（origin から repo 推定）/ `<owner>/<repo>#<NNN>` を受ける
 3. **PR の最新コミットを取り出す**（ローカルブランチは作らない。2026-12-04 ユーザー判断: レビュー中に PR ブランチを直接直すことはほぼ無い）:
    - `gh pr view <NNN> --json headRefName,baseRefName` で head/base 取得
@@ -27,8 +27,8 @@ allowed-tools: Agent, Read, Glob, Grep, Bash(git:*), Bash(gh:*), Write, AskUserQ
      - 未コミットの変更がある、または ff できない: 触らずに状況だけ知らせる
    - **3-3. 「土台で起動したい」と言われたとき**（PR に BE の更新があるかは Claude が判定しない。BE の起動もユーザーが行う）: 土台に未コミットの変更が無いことを確かめて `git -C <土台> checkout --detach origin/<head>`。依存の入れ直しが要るかは 3.5 と同じ判定で知らせる
 3.5. **review の worktree で動作確認できるようにする**（FE は各 worktree のソースを別ポートで起動し、BE は基本的に土台のものにつなぐ。worktree で BE を起動することもある。2026-12-07 ユーザー判断）:
-   - **設定ファイルのコピー**: `git -C <土台> ls-files -o -i --exclude-standard --directory | grep -E '(^|/)\.env[^/]*$' | grep -v -E '\.(example|sample|template)$'` で土台にある git 管理外の `.env` 系を出す。worktree に無いものは「コピーします: <一覧>。ほかに要る設定ファイルはありますか？」と 1 回聞いてから `cp <土台>/<path> <worktree>/<path>` する。BE の設定など `.env` 以外に挙がったものも同じく扱う。既にあるものは `cmp -s <土台>/<path> <worktree>/<path>` で比べ、違えば「<path> が土台と違います。上書きしますか？」と聞く（中身・差分は表示しない）。リンクにしないのは、土台では開発しないので設定が変わるのはユーザーが手で直すときくらいで、ずれは cmp で拾えるため
-   - **依存の入れ直しの判定**: 取り出す前の `git rev-parse HEAD` を控え、`git diff --name-only <前の HEAD> HEAD -- '*package-lock.json' '*pnpm-lock.yaml' '*yarn.lock'` に出るか、`node_modules` が無ければ、会話と所見の動作確認の準備に「依存の入れ直しが要る」と書く（インストールは自分からは走らせない）
+   - **設定ファイルの確認**: `git -C <土台> ls-files -o -i --exclude-standard --directory | grep -E '(^|/)\.env[^/]*$' | grep -v -E '\.(example|sample|template)$'` で土台にある git 管理外の `.env` 系を出し、`<R>` に同じパスがあるかを `ls` で確かめる（**中身を読む `cp` / `cmp` は Claude が打たない**。権限の確認で止まるうえ、秘密情報の扱いとしてもユーザーに任せる）。無いものは `! cp -n <土台>/<path> <R>/<path>` を、あるものは「土台と違うか気になれば `! cmp <土台>/<path> <R>/<path>`」を、まとめて 1 回ユーザーに示す。BE の設定など `.env` 以外に挙がったものも同じく扱う
+   - **依存の入れ直しの判定**: 取り出す前の `git -C <R> rev-parse HEAD` を控え、`git diff --name-only <前の HEAD> HEAD -- '*package-lock.json' '*pnpm-lock.yaml' '*yarn.lock'` に出るか、`node_modules` が無ければ、会話と所見の動作確認の準備に「依存の入れ直しが要る」と書く（インストールは自分からは走らせない）
    - 所見の `## 動作確認` の 1 番は「準備: review の worktree で FE を起動（土台の FE と別ポート）」にする
 4. **PR メタ + コメント取得**:
    - `gh pr view <NNN> --json number,title,author,headRefName,baseRefName,state,mergeable,mergeStateStatus,additions,deletions,changedFiles,body,reviews,url`
