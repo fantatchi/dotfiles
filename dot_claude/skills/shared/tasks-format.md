@@ -1,6 +1,6 @@
 # tasks.md フォーマット仕様
 
-捕捉箱を扱う `gtd-list`・SessionStart hook `gtd-digest-hook.js`・Claude の直接追記、および `context-save`, `context-load` が共通で参照するフォーマット定義。
+捕捉箱を扱う SessionStart hook `gtd-digest-hook.js`・`obsidian-daily` の剪定（`prune-done.py`）・Claude の直接追記、および `context-save`, `context-load` が共通で参照するフォーマット定義。
 
 ## 2 つのストア
 
@@ -8,7 +8,7 @@
 
 | ストア | 実体（出典） | 中身 | writer | reader |
 |---|---|---|---|---|
-| **捕捉箱** | resolver `task_store`（既定 `~/ObsidianVault/00_meta/tasks.md`） | どのプロジェクトの話か決まっていない思いつき。`## Inbox` が主役 | 人（Obsidian モバイル / デスクトップ）+ SessionStart hook（Done 昇格）/ `gtd-list`（Done 昇格・剪定）/ Claude の直接追記 | `gtd-list` |
+| **捕捉箱** | resolver `task_store`（既定 `~/ObsidianVault/00_meta/tasks.md`） | どのプロジェクトの話か決まっていない思いつき。`## Inbox` が主役 | 人（Obsidian モバイル / デスクトップ）+ SessionStart hook（Done 昇格）/ `obsidian-daily`（Done 剪定）/ Claude の直接追記 | SessionStart hook |
 | **作業キュー** | resolver `project_task_store`（既定 `<project>/.claude/tasks.md`） | そのプロジェクトで次にやること | `context-save` + 人（`[x]` を付ける） | `context-load` |
 
 **設計意図**: 書き手が知っている文脈の場所にだけ書く。モバイルには CWD が無いので捕捉箱へ、Claude は CWD を持つのでプロジェクトの作業キューへ書く（1 ファイルに混在させると、人が見て何が重要か分からず、スキル間に暗黙結合ができる）。
@@ -20,13 +20,13 @@
 
 | スキル | 動詞 | ストア | 対象セクション |
 |---|---|---|---|
-| `gtd-list` | 表示（read。副作用で `[x]` 行の Done 昇格、`@added:` の補完、Done 剪定） | 捕捉箱 | 全セクション |
 | `gtd-digest-hook.js`（SessionStart） | 表示（1 日 1 回）と `[x]` 行の Done 昇格（write） | 捕捉箱 | 全セクション |
+| `obsidian-daily`（6-b 節 `prune-done.py`） | Done の剪定（write。削除前に Daily Note へ転記） | 捕捉箱 | `## Done` |
 | Claude の直接追記 | 追加（write。「TODO として残して」等の依頼） | 捕捉箱 | `## Inbox` |
 | `context-save` | 追加・整理（write） | 作業キュー | `## Next` へ追加、`[x]` 行を `## Done` へ移動、古い Done を剪定 |
 | `context-load` | 表示（read） | 作業キュー | `## Next` / `## Someday` |
 
-`gtd-*` は捕捉箱しか触らず、`context-*` は作業キューしか触らない。**この境界を越えるスキルを作らない**（越えた瞬間、片方の環境で動かなくなる）。
+捕捉箱を書く処理（hook・`obsidian-daily` の剪定・直接追記）は作業キューを触らず、`context-*` は作業キューしか触らない。**この境界を越える処理を作らない**（越えた瞬間、片方の環境で動かなくなる）。2026-12-15 に `/gtd-list` を撤去し、表示と昇格は hook、剪定はほぼ毎日動く日報へ移した（手で起動されず、剪定のためだけに起動する状態だったため）
 
 ## 捕捉箱のフォーマット
 
@@ -42,10 +42,10 @@
 ## Next
 ## Waiting
 ## Someday
-（人が Obsidian 上で使いたければ使う。スキルが書くのは `[x]` 行の Done 昇格と `@added:` の補完だけ）
+（人が Obsidian 上で使いたければ使う。スキルが書くのは `[x]` 行の Done 昇格だけ）
 
 ## Done
-（hook と gtd-list の昇格で完了化した分）
+（hook の昇格で完了化した分）
 ```
 
 セクションの順序と名称は固定。欠けている場合、スキルは該当セクションを追加してよい。
@@ -63,7 +63,7 @@
 
 ### Done の特別ルール
 
-Done の保持期間は「登録日と期間」の期間と同じ（`gtd-list` が剪定し、削除前に Daily Note へ転記する）。Done に移動する際、タイトル先頭に完了日（`YYYY-MM-DD`）を付加する:
+Done の保持期間は「登録日と期間」の期間と同じ（`obsidian-daily` の `prune-done.py` が剪定し、削除前に Daily Note へ転記する）。Done に移動する際、タイトル先頭に完了日（`YYYY-MM-DD`）を付加する:
 
 ```markdown
 - [x] 2026-04-09 #project/claude-config タスク管理設計の合意
@@ -110,10 +110,10 @@ Done の保持期間は「登録日と期間」の期間と同じ（`gtd-list` �
 
 - **書式**: 未完了行の末尾に `@added:YYYY-MM-DD`（`- [ ] タイトル @added:2026-10-01`）。タイトルの文字数には数えない
 - **付ける**: 行を新しく書く処理（捕捉箱への直接追記・`context-save`）は当日の日付を付ける
-- **補う**: 走査するスキル（`gtd-list`・`context-save`）は、`@added:` の無い未完了行に当日の日付を補う。モバイルの QuickAdd や人が手で足した行も、次の実行で「初めて見た日」が付く
+- **補う**: 作業キューでは `context-save` が、`@added:` の無い未完了行に当日の日付を補う（人が手で足した行にも「初めて見た日」が付く）。捕捉箱では補わない: モバイルの QuickAdd が日付を付け、Obsidian で手で足した行には付かない（警告の対象外になる）ことを受け入れる（2026-12-15、`/gtd-list` の撤去時にユーザー判断）
 - **外す**: Done へ移すときは `@added:` と `@captured-on-mobile` を外し、完了日だけにする
-- **知らせる**: 表示するスキル（`gtd-list`・`context-load`）は、`@added:` が期間より前の未完了行の件数を 1 行で出す: `⏳ 登録から 30 日を超えたタスクが N 件あります`。行ごとの経過日数は出さない。0 件なら出さない。捕捉箱の `## Someday` は寝かせる箱なので数えない（数えると警告が常に出て、対処しても消えない）
-- **起動時ダイジェスト**: SessionStart hook `scripts/gtd-digest-hook.js` が捕捉箱の Inbox / Next を PC ごとに 1 日 1 回表示し、「知らせる」と同じ文言を使う。表示の前に `[x]` 行を Done へ移し（昇格。Obsidian 起動中で Sync に巻き戻されても行が元に戻るだけなので受け入れる）、Done の完了日が期間より前の行があれば `🧹 Done に 30 日を超えた完了が N 件あります（/gtd-list で剪定）` と知らせる。剪定と `@added:` の補完はしない（日数は本節をミラー）
+- **知らせる**: 表示する処理（SessionStart hook・`context-load`）は、`@added:` が期間より前の未完了行の件数を 1 行で出す: `⏳ 登録から 30 日を超えたタスクが N 件あります`。行ごとの経過日数は出さない。0 件なら出さない。捕捉箱の `## Someday` は寝かせる箱なので数えない（数えると警告が常に出て、対処しても消えない）
+- **起動時ダイジェスト**: SessionStart hook `scripts/gtd-digest-hook.js` が捕捉箱の Inbox / Next を PC ごとに 1 日 1 回表示し、「知らせる」と同じ文言を使う。表示の前に `[x]` 行を Done へ移し（昇格。Obsidian 起動中で Sync に巻き戻されても行が元に戻るだけなので受け入れる）、Done の完了日が期間より前の行があれば `🧹 Done に 30 日を超えた完了が N 件あります（日報の作成時に剪定されます）` と知らせる（日報を作らない日が続いたときだけ出る）。剪定と `@added:` の補完はしない（日数は本節をミラー）
 - 2026-10-01 より前から在った行の `@added:` は推定値（セッション記録が残る下限の `2026-09-01` を含む）
 
 ## タイトルの文字数規則（両ストア共通・MUST）
@@ -141,9 +141,9 @@ Done の保持期間は「登録日と期間」の期間と同じ（`gtd-list` �
 
 ### Obsidian モバイルアプリからのクイック追加
 
-QuickAdd プラグインの `Quick Task` choice は、次の設定で Inbox に追記する（2026-11-06 時点の `.obsidian/plugins/quickadd/data.json`）:
+QuickAdd プラグインの `Quick Task` choice は、次の設定で Inbox に追記する（2026-12-15 時点の `.obsidian/plugins/quickadd/data.json`）:
 
-- Capture format: `- [ ] #project/global {{VALUE}} @captured-on-mobile  ` + 改行
+- Capture format: `- [ ] #project/global {{VALUE}} @added:{{DATE:YYYY-MM-DD}} @captured-on-mobile  ` + 改行（`@added:` は 2026-12-15 に追加。`{{DATE:<Moment.js の書式>}}` は QuickAdd の書式）
 - 挿入位置: `<!-- inbox-anchor -->` 行の直後（`insertAfter.after`）。見つからないときは作らない（`createIfNotFound: false`）
 
 **`<!-- inbox-anchor -->` 行はどの処理でも消さない・動かさない（MUST）**。消えるとモバイルからの捕捉が止まる。PC から足すときは Inbox の末尾に足すので、Inbox の並びはモバイル分が上、PC 分が下になる。
@@ -153,11 +153,11 @@ iOS では Advanced URI 経由でショートカット.app から 1 タップ起
 obsidian://adv-uri?vault=<iOS の Vault 名>&filepath=00_meta%2Ftasks.md&commandid=quickadd%3Achoice%3A<choice-id>
 ```
 
-`@captured-on-mobile` メタにより、PC 側で `gtd-list` 実行時に「Inbox に N 件滞留中」として検出・警告される（GTD の「収集」と「整理」のフェーズ分離）。整理時にはこのメタを削除する。
+`@captured-on-mobile` メタはモバイルで捕捉した印。整理（Next / Someday へ移す）ときに削除する。Done へ移すときは hook が外す。
 
 ### モバイルでの完了
 
-タスク行先頭の `- [ ]` を `- [x]` にチェックするだけで完了扱い。日付付与は不要。次に PC で `gtd-list` を実行すると自動的に Done セクションへ移動する（完了日は gtd-list 実行日）。
+タスク行先頭の `- [ ]` を `- [x]` にチェックするだけで完了扱い。日付付与は不要。次に PC で Claude Code を起動したとき、SessionStart hook が Done セクションへ移す（完了日は移した日。1 日 1 回）。
 
 ### QuickAdd Capture format の改行必須
 
@@ -183,7 +183,7 @@ Done は 30 日で剪定され、各日の Daily Note の `## Done アーカイ�
 
 - ファイルが存在しない場合、初期テンプレートを生成してよいのは捕捉箱では Claude の直接追記、作業キューでは `context-save`
 - Done セクションは追記のみ（新しいものが上）。セクション間の移動は「移動先へ挿入 → 元の行を削除」の順にする（途中で止まっても行が消えず重複で済む）
-- **捕捉箱は Obsidian 起動中なら 1 行警告する**（WSL のみ・ブロックしない）: 書き込み前に `tasklist.exe /FI "IMAGENAME eq Obsidian.exe"` で起動を確かめ、起動中なら `⚠️ Obsidian が起動中です。外部編集が Sync で巻き戻る場合があります` と添えてから書く。1 行の小さな編集は残ることが多いので止めはしない。複数行の書き換え（推定日の一括付与など）は終了してもらってから行う。`gtd-list` の Done 剪定（削除を伴う lossy 処理）は起動中なら見送る（memory `feedback_obsidian-sync-external-edit-conflict`）
+- **捕捉箱は Obsidian 起動中なら 1 行警告する**（WSL のみ・ブロックしない）: 書き込み前に `tasklist.exe /FI "IMAGENAME eq Obsidian.exe"` で起動を確かめ、起動中なら `⚠️ Obsidian が起動中です。外部編集が Sync で巻き戻る場合があります` と添えてから書く。1 行の小さな編集は残ることが多いので止めはしない。複数行の書き換え（推定日の一括付与など）は終了してもらってから行う。`obsidian-daily` の Done 剪定は起動中でも実行する（tasks.md が巻き戻っても行が戻って次回また剪定されるだけで、転記は二重に書かない。2026-12-15 ユーザー判断。memory `feedback_obsidian-sync-external-edit-conflict`）
 - **重複セクションの検出**: 同名のセクション見出しが **2 回以上出現**する場合、Sync 競合等でファイルが二重化している疑いがある。セクションを anchor に編集すると意図しない側をサイレントに書き換えるため、**自動編集せずユーザーに警告**し、競合解消を促す
 - **重複タスクの追加禁止**: 同内容のタスクが既存セクションにある場合（部分一致で判定）、既存行の存在を報告してスキップする
 - 書き込み後の構造チェックは**セクション見出しが各 1 回のままか**だけ。文字数は書き込み前チェックで担保済み

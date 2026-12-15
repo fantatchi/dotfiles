@@ -7,7 +7,7 @@ allowed-tools: Read, Bash(gh:*), Bash(date:*), Bash(python:*), Bash(python3:*), 
 
 # デイリーサマリーの生成
 
-**主資源と連携**: 主資源は Obsidian Vault（デイリーノートの書き出し先）。配線はすべて resolver `~/.claude/skills/shared/integrations.md` から解決する — `vault`（書き出し先、無ければ案内終了）/ `vault_dirs`（サブディレクトリ名）/ `gh_accounts`（集約対象 GitHub アカウント、空ならアクティブ 1 アカウントのみ）。GitHub 収集とサマリー組み立て自体は Vault があれば兄弟スキル無しで動く。**タスクストアは参照しない**（デイリーは「その日やったこと」の集約に専念する。プロジェクトの残タスクは各 `.claude/tasks.md` に、思いつきは捕捉箱にあり、`/context-load` と `/gtd-list` が担当する）。
+**主資源と連携**: 主資源は Obsidian Vault（デイリーノートの書き出し先）。配線はすべて resolver `~/.claude/skills/shared/integrations.md` から解決する — `vault`（書き出し先、無ければ案内終了）/ `vault_dirs`（サブディレクトリ名）/ `gh_accounts`（集約対象 GitHub アカウント、空ならアクティブ 1 アカウントのみ）。GitHub 収集とサマリー組み立て自体は Vault があれば兄弟スキル無しで動く。**サマリーにタスクストアは使わない**（デイリーは「その日やったこと」の集約に専念する。プロジェクトの残タスクは各 `.claude/tasks.md` に、思いつきは捕捉箱にあり、表示は `/context-load` と SessionStart hook `gtd-digest-hook.js` が担当する）。例外として、捕捉箱の Done の剪定だけは 6-b 節で行う（ほぼ毎日動くスキルに載せるため。2026-12-15 に `/gtd-list` から移した）。
 
 ## 1. 対象日の決定
 
@@ -222,6 +222,19 @@ Microsoft Store のスタブランチャー (`AppData\Local\Microsoft\WindowsApp
 
 `write-daily.py` は **Obsidian Core Daily notes のテンプレート（`<vault>/.obsidian/daily-notes.json` の `template`）を SSOT として読む**。不在なら対処方法付きで `RuntimeError` になる。`{{date:FORMAT}}` の対応 token は `YYYY` / `YY` / `MM` / `DD` / `HH` / `mm` / `ss` / `M` / `D` のみで、未対応 token は警告のうえ正しく展開されない（追加は `_MOMENT_TOKEN_MAP`）。date 成分は `target_date`、time 成分は実行時刻で展開する（月跨ぎ実行でも tags / aliases は対象日に揃う）。Thino 共存のため `# Journal` はサマリーより上に置く前提（置換は次の `## ` 見出し直前で止まる）。
 
+## 6-b. 捕捉箱の Done の剪定
+
+6 節の書き込みが終わったら、捕捉箱の Done から 30 日を超えた完了を剪定する（対象日の引数に関係なく、今日を基準にする）:
+
+```bash
+"$PYBIN" ~/.claude/skills/obsidian-daily/prune-done.py
+```
+
+- 消す前に、完了日の Daily Note の `## Done アーカイブ` へ転記し、転記を読み直して確かめた行だけを消す。同じ行は二重に書かない
+- Obsidian の起動中でも実行する（2026-12-15 ユーザー判断。巻き戻りの扱いはスクリプト冒頭の docstring）
+- 出力は 1 行の JSON（`pruned` / `per_date` / `skipped_dates` / `warnings`）。スクリプトは例外でも終了コード 0 で `warnings` に入れる。失敗しても日報は完了扱いにし、7 節で報告する
+- 保持期間・転記の規則の正本は `~/.claude/skills/shared/tasks-format.md`「登録日と期間」
+
 ## 7. 完了報告
 
 以下を**必ず**報告する:
@@ -231,4 +244,5 @@ Microsoft Store のスタブランチャー (`AppData\Local\Microsoft\WindowsApp
 - **3 節の gh アカウントの WARN**（元のアカウントを特定できない／戻せなかった）も必ず報告する
 - サマリーの概要: コミット数（× 何 repo）、PR 数（作成 / マージ / レビュー の breakdown）、ログ数
 - **アカウント別の取得件数**: 例 `fantatchi: commits 5 / PR 1` / `kentem-at-kato: commits 12 / PR 3`
+- **捕捉箱の剪定**（6-b 節）: `pruned` が 1 件以上なら `捕捉箱の Done から N 件を剪定し、Daily Note へ転記`。`warnings` と `skipped_dates` があれば、そのまま報告する。どれも空なら書かない
 - **取得失敗があった場合は必ず明示**: 3 節「エラー処理」でスキップしたアカウント・セクションと理由（rate limit / auth / 422 等）。write-daily.py は失敗をノート上で可視化しないため、ここで報告しないと **静かな 0 件** として埋もれる

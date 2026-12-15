@@ -21,3 +21,5 @@
 .agents/skills/gtd-add
 .agents/skills/gtd-done
 AGENTS.md
+.claude/skills/gtd-list
+.agents/skills/gtd-list

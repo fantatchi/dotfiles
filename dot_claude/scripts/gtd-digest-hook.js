@@ -1,12 +1,14 @@
 // gtd-digest-hook.js - SessionStart hook (matcher: startup)
 //
 // 捕捉箱（tasks.md）の Inbox / Next を、その PC で 1 日 1 回だけユーザーへ表示する。
-// /gtd-list を手で起動しないと捕捉箱を見る機会が無かったため（2026-11-04 追加）。
+// 手でスキルを起動しないと捕捉箱を見る機会が無かったため（2026-11-04 追加）。
 // - 表示の前に、チェック済み（- [x]）の行を Done へ移す（昇格。2026-11-25 追加）。
-//   モバイルでチェックしても /gtd-list を実行しないと捕捉箱に残り続けたため。
+//   モバイルでチェックしてもスキルを実行しないと捕捉箱に残り続けたため。
 //   Obsidian 起動中に書くと Sync で巻き戻ることがあるが、巻き戻っても行が元の場所へ戻るだけで
 //   情報は消えないので受け入れる（翌日また移る）。書く直前に読み直し、変わっていたら見送る
-// - 行を消す処理（Done の剪定）と @added 補完は /gtd-list の責務。ここでは剪定の時期を知らせるだけ
+// - 行を消す処理（Done の剪定）は日報（obsidian-daily 6-b 節の prune-done.py）の責務。ここでは
+//   剪定が溜まっていることを知らせるだけ。@added の補完はしない（QuickAdd が付ける。2026-12-15 に
+//   /gtd-list を撤去したとき補完もやめた）
 // - systemMessage で表示し、モデルの文脈には入れない
 // - 例外は全て握りつぶして無音 exit（起動を妨げない）
 // Node のみで動く OS 共通実装（context-save-hooks.js と同じく .sh / .ps1 を持たない）。
@@ -42,7 +44,7 @@ function parse(text) {
   return sections;
 }
 
-// チェック済みの行を Done の先頭へ移す。変換は gtd-list 2 節「チェック済みエントリの Done 昇格」と同じ。
+// チェック済みの行を Done の先頭へ移す（完了日を付け、@added と @captured-on-mobile を外す）。
 // 移すものが無い・見出しが二重（Sync 競合の疑い）のときは、元の文字列をそのまま返す。
 function promote(text, today) {
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
@@ -102,7 +104,7 @@ function digest(text, now, promoted = 0) {
   const active = Object.keys(sections).filter(s => s !== 'Done').flatMap(s => sections[s]);
   const checked = active.filter(l => /^- \[x\]/i.test(l)).length;
   const threshold = localDate(new Date(now.getTime() - OLD_DAYS * 86400000));
-  // 剪定の時期: Done の完了日が保持期間（OLD_DAYS）より前の行（gtd-list 3 節のしきい値と同じく厳密に前）
+  // 剪定の時期: Done の完了日が保持期間（OLD_DAYS）より前の行（prune-done.py のしきい値と同じく厳密に前）
   const prunable = (sections.Done || []).filter(l => {
     const m = l.match(/^- \[x\] (\d{4}-\d{2}-\d{2}) /i);
     return m && m[1] < threshold;
@@ -118,9 +120,9 @@ function digest(text, now, promoted = 0) {
   const out = ['📥 捕捉箱（今日の 1 回目の表示）', ...block('Inbox', inbox), ...block('Next', next)];
   if (promoted) out.push(`✅ チェック済みの ${promoted} 件を Done へ移しました`);
   // 昇格を見送った（見出しの二重化・読み直しで変化）ときだけ残る
-  if (checked) out.push(`チェック済みが ${checked} 件残っています（/gtd-list で Done へ移ります）`);
+  if (checked) out.push(`チェック済みが ${checked} 件残っています（次回の表示のときに Done へ移します）`);
   if (old) out.push(`⏳ 登録から ${OLD_DAYS} 日を超えたタスクが ${old} 件あります`);
-  if (prunable) out.push(`🧹 Done に ${OLD_DAYS} 日を超えた完了が ${prunable} 件あります（/gtd-list で剪定）`);
+  if (prunable) out.push(`🧹 Done に ${OLD_DAYS} 日を超えた完了が ${prunable} 件あります（日報の作成時に剪定されます）`);
   return out.join('\n');
 }
 
@@ -133,7 +135,7 @@ function run() {
     let text = fs.readFileSync(TASK_STORE, 'utf8');
     let promoted = 0;
     const p = promote(text, today);
-    // 書く直前に読み直し、他の writer（Obsidian・gtd-list）が書き換えていたら今回は見送る
+    // 書く直前に読み直し、他の writer（Obsidian・prune-done.py）が書き換えていたら今回は見送る
     if (p.count && fs.readFileSync(TASK_STORE, 'utf8') === text) {
       fs.writeFileSync(TASK_STORE, p.text);
       text = p.text;

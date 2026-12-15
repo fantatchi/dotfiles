@@ -7,7 +7,7 @@ allowed-tools: Read, Write, Edit, Glob, Bash(git:*), Bash(echo:*), Bash(mkdir:*)
 
 # コンテキスト保存
 
-このスキルは **コア（`.claude/context.md` と `.claude/tasks.md` の保存、`.claude/handoff.md` の書き出しで完結・外部依存なし）** と **連携（progress.md / MEMORY / harness-audit が揃っていれば実行する任意処理）** に分かれる。**Obsidian は一切使わない**（捕捉箱 `~/ObsidianVault/00_meta/tasks.md` は `gtd-*` の担当で、本スキルは触らない）。連携の配線は `~/.claude/skills/shared/integrations.md`（resolver）で判定する。
+このスキルは **コア（`.claude/context.md` と `.claude/tasks.md` の保存、`.claude/handoff.md` の書き出しで完結・外部依存なし）** と **連携（progress.md / MEMORY / harness-audit が揃っていれば実行する任意処理）** に分かれる。**Obsidian は一切使わない**（捕捉箱 `~/ObsidianVault/00_meta/tasks.md` は SessionStart hook `gtd-digest-hook.js` と `obsidian-daily` の剪定の担当で、本スキルは触らない）。連携の配線は `~/.claude/skills/shared/integrations.md`（resolver）で判定する。
 
 frontmatter の `disable-model-invocation: false` は明示指定で、hook の通知からモデルが自律実行することを許可する意図。主トリガーは PostToolUse hook（`context-save-git-trigger`、`git commit` / `gh pr create` の直後）、保険が UserPromptSubmit hook（`context-save-reminder`、時間経過かつ保存後に git 変化ありのとき。しきい値はスクリプト側で定義）。手動 `/context-save` も可。
 
@@ -189,7 +189,7 @@ handoff.md は **1 件だけを保持する揮発ファイル**であり、`shar
 **連携の前提確認**: `~/.claude/skills/shared/integrations.md` を Read する（無ければ全キー未設定とみなす）。各連携の ［参照キー］ を resolver の「参照規約」で判定する。**(a)→(b)→(c) を上から評価し最初に真の分岐を採る**:
 - **bool 系キー**（progress_map / memory_promotion）: probe 判定なし。`on` → 実行 / `off`・未設定 → skip
 
-本スキルの連携に path 系キー（`task_store` 等）は無い。**Obsidian Vault は参照しない**（作業キュー `.claude/tasks.md` はコアの担当、捕捉箱は `gtd-*` の担当）。
+本スキルの連携に path 系キー（`task_store` 等）は無い。**Obsidian Vault は参照しない**（作業キュー `.claude/tasks.md` はコアの担当、捕捉箱は SessionStart hook と `obsidian-daily` の担当）。
 
 いずれの連携も skip 可能で、「## コア」の成否には影響しない。
 

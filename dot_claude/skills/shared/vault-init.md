@@ -13,7 +13,7 @@ Vault を配置するか、shared/integrations.md の vault を実在パスに�
 （WSL ではシンボリックリンクでも可）。
 ```
 
-obsidian-* は Vault を主資源とする「Vault 連携専用」スキルなので、Vault 不在時は **standalone フォールバックを持たず案内して終了**する（gtd-* / context-* のような連携 skip ＋コア続行とは扱いが異なる）。
+obsidian-* は Vault を主資源とする「Vault 連携専用」スキルなので、Vault 不在時は **standalone フォールバックを持たず案内して終了**する（context-* のような連携 skip ＋コア続行とは扱いが異なる）。
 
 ## 2. 書き出し先ディレクトリ
 

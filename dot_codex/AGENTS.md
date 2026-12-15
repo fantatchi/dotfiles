@@ -119,7 +119,7 @@ Claude Code、Codex、Obsidian は次のファイルを共有正本として扱�
 - `{project-root}/.claude/progress.md`: チェックボックス形式の進捗マップ。存在する場合のみ使う。
 - `{project-root}/.claude/tasks.md`: プロジェクトの作業キュー（`## Next` / `## Someday` / `## Done`）。`context-save` が書き、`context-load` が表示する。
 - `{project-root}/.claude/handoff.md`: Claude と Codex の間の引き継ぎメモ。`context-save` が毎回上書きする。
-- `~/ObsidianVault/00_meta/tasks.md`: 思いつきの捕捉箱（`gtd-*` 専用）。どのプロジェクトの話か決まっていないものだけを置き、プロジェクト固有のタスクは置かない。
+- `~/ObsidianVault/00_meta/tasks.md`: 思いつきの捕捉箱（Claude 側の SessionStart hook と `obsidian-daily` が扱う）。どのプロジェクトの話か決まっていないものだけを置き、プロジェクト固有のタスクは置かない。
 
 `.claude/` はディレクトリ名にすぎず Claude 専用ではない。Codex も対等な writer として、書込み時は次を必須とする。
 

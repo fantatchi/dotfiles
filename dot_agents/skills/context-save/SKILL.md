@@ -7,7 +7,7 @@ description: プロジェクトの作業状態を保存し、次回セッショ�
 
 現在のプロジェクトの作業状態を保存し、次回セッションで復帰できるようにする。
 
-このスキルは **コア（`.claude/context.md` と `.claude/tasks.md` の保存、`.claude/handoff.md` の書き出しで完結・外部依存なし）** と **連携（progress.md / MEMORY / harness-audit が揃っていれば実行する任意処理）** に分かれる。**Obsidian は一切使わない**（捕捉箱 `~/ObsidianVault/00_meta/tasks.md` は `gtd-*` の担当で、本スキルは触らない）。連携の配線は `~/.claude/skills/shared/integrations.md`（resolver）で判定する。
+このスキルは **コア（`.claude/context.md` と `.claude/tasks.md` の保存、`.claude/handoff.md` の書き出しで完結・外部依存なし）** と **連携（progress.md / MEMORY / harness-audit が揃っていれば実行する任意処理）** に分かれる。**Obsidian は一切使わない**（捕捉箱 `~/ObsidianVault/00_meta/tasks.md` は Claude 側の SessionStart hook と `obsidian-daily` の担当で、本スキルは触らない）。連携の配線は `~/.claude/skills/shared/integrations.md`（resolver）で判定する。
 
 > **ツール名の読み替え**: 本文には Claude Code のツール名が出てくる。Codex では次のように読み替える — **Read** = ファイルの読み取り / **Edit** = 一意な文字列を狙った**部分置換**（`apply_patch` 相当。ファイル全体を書き直さないことが要点） / **Write** = ファイル全体の書き出し。「Edit で」「Write は新規作成時のみ」といった記述は**ツールの指定ではなく、部分置換と全体上書きのどちらを使うかの指示**なので、対応する操作に読み替えて従う。
 
@@ -143,7 +143,7 @@ node ~/.claude/scripts/context-tools.js archive "<project-root>"
 
 セッション中に発生した「次に着手すべきアクション」を、プロジェクトの作業キュー `project_task_store`（既定 `<project-root>/.claude/tasks.md`）に保存する。あわせて、人が `[x]` を付けた行を Done へ整理する。**フォーマット規約は `~/.claude/skills/shared/tasks-format.md` の「作業キューのフォーマット」が SSOT**（本 SKILL.md で再掲しない）。
 
-Obsidian Vault の捕捉箱は**参照しない**。捕捉箱に落ちた思いつきをプロジェクトへ振り分けるのは人の作業（`gtd-*` の担当）。
+Obsidian Vault の捕捉箱は**参照しない**。捕捉箱に落ちた思いつきをプロジェクトへ振り分けるのは人の作業。
 
 #### 手順
 
@@ -225,7 +225,7 @@ handoff.md は **1 件だけを保持する揮発ファイル**であり、`shar
 **連携の前提確認**: `~/.claude/skills/shared/integrations.md` を Read する（無ければ全キー未設定とみなす）。各連携の ［参照キー］ を resolver の「参照規約」で判定する。**(a)→(b)→(c) を上から評価し最初に真の分岐を採る**:
 - **bool 系キー**（progress_map / memory_promotion）: probe 判定なし。`on` → 実行 / `off`・未設定 → skip
 
-本スキルの連携に path 系キー（`task_store` 等）は無い。**Obsidian Vault は参照しない**（作業キュー `.claude/tasks.md` はコアの担当、捕捉箱は `gtd-*` の担当）。
+本スキルの連携に path 系キー（`task_store` 等）は無い。**Obsidian Vault は参照しない**（作業キュー `.claude/tasks.md` はコアの担当、捕捉箱は Claude 側の SessionStart hook と `obsidian-daily` の担当）。
 
 いずれの連携も skip 可能で、「## コア」の成否には影響しない。
 

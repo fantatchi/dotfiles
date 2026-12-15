@@ -12,10 +12,10 @@
 #       値は「on / off / 未設定」。on のみ有効、off・未設定は無効。probe 判定はしない
 #   ※ progress_map / project_task_store は外部資源でなく各リポジトリ内 .claude/ を見るだけの
 #     project-local キーだが、連携の on/off をここで集中管理するため同居させている
-task_store: ~/ObsidianVault/00_meta/tasks.md   # 捕捉箱（gtd-* 専用）の絶対パス。空 → gtd-* は既定パス（この値）へフォールバック
+task_store: ~/ObsidianVault/00_meta/tasks.md   # 捕捉箱の絶対パス（読み書きは SessionStart hook gtd-digest-hook.js と obsidian-daily prune-done.py。どちらもこの値を固定値でミラー）
 task_store_probe: ~/ObsidianVault/.obsidian    # 「配備済み」判定に使う存在チェック対象（Vault 同期ガード）
 project_task_store: .claude/tasks.md           # プロジェクトの作業キュー（context-* 専用・プロジェクトルートからの相対パス）。空 → context-* はタスク欄を出さずコアのみで完結
-vault: ~/ObsidianVault                          # Obsidian Vault ルート。空 → 既定 ~/ObsidianVault へフォールバックし、それも不在なら obsidian-* は案内終了、gtd-list / session-save の連携は skip
+vault: ~/ObsidianVault                          # Obsidian Vault ルート。空 → 既定 ~/ObsidianVault へフォールバックし、それも不在なら obsidian-* は案内終了、session-save の連携は skip
 vault_dirs:                                     # Vault サブディレクトリ名
   log: 20_log
   resource: 30_resource
@@ -43,7 +43,7 @@ gh_accounts:              # obsidian-daily が集約する GitHub アカウン�
    - **(b)** キーにパスがあり、対応する `*_probe`（無ければキー自身）の存在が確認できる → 連携を実行
    - **(c)** キーにパスがあるが probe が不在 → 未同期とみなし skip（データロス防止のため初期生成しない）
 
-`*_probe` が無いキー（`vault` など）はキー自身を probe とする。パスが設定済みでも実体が無ければ (c)（未同期・未配置）として skip する。**主資源キーの例外**: `task_store` は gtd-* の、`vault` は obsidian-* の主資源で、空・未設定なら既定値（本ファイルの値）へフォールバックし、実体が不在なら案内して終了する（連携として参照する gtd-list の転記・session-save は通常どおり skip）。ただし捕捉箱へ直接追記するときは、probe があって tasks.md だけ無いときに限り初期テンプレートを作る（tasks-format.md の書き込みプロトコル）。
+`*_probe` が無いキー（`vault` など）はキー自身を probe とする。パスが設定済みでも実体が無ければ (c)（未同期・未配置）として skip する。**主資源キーの例外**: `task_store` は捕捉箱を扱う処理の、`vault` は obsidian-* の主資源で、空・未設定なら既定値（本ファイルの値）へフォールバックし、実体が不在なら案内して終了する（連携として参照する session-save は通常どおり skip）。ただし捕捉箱へ直接追記するときは、probe があって tasks.md だけ無いときに限り初期テンプレートを作る（tasks-format.md の書き込みプロトコル）。
 
 **skip 理由は (a) と (c) を区別して報告する**: 同じ skip でも (a) は「**未設定**（連携を使わない／設定漏れ）」、(c) は「**未同期**（パスは設定済みだが probe 不在＝同期待ち）」で、ユーザーの対処が逆になる（(a) は値を設定、(c) は同期完了を待つ／設定はそのまま）。skip を報告するスキルは、可能なら `skip（未設定）` / `skip（未同期: probe 不在）` のように理由を添える。
 

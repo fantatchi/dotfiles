@@ -13,7 +13,7 @@ macOS では事前に [Homebrew](https://brew.sh/) が必要（hook 依存の `j
 - [環境別設定](#環境別設定)
 - [chezmoi の日常操作](#chezmoi-の日常操作)
 - [Claude Code 設定](#claude-code-設定)
-- [タスクを Claude 経由で管理する (/gtd-*)](#タスクを-claude-経由で管理する-gtd-)
+- [思いつきを捕捉箱で管理する](#思いつきを捕捉箱で管理する)
 - [セッションをまたいで作業状態を引き継ぐ (/context-save, /context-load)](#セッションをまたいで作業状態を引き継ぐ-context-save-context-load)
 - [作業ログ・メモを Obsidian に記録・配信する (/obsidian-*)](#作業ログメモを-obsidian-に記録配信する-obsidian-)
 - [環境セットアップの注意点（Windows / WSL）](#環境セットアップの注意点windows--wsl)
@@ -143,7 +143,7 @@ Claude Code の `settings.json`・有効化済みプラグイン・このリポ�
 
 | イベント | hook | 役割 |
 |---------|------|------|
-| SessionStart | `gtd-digest` | 捕捉箱のチェック済み行を 1 日 1 回 Done へ移す |
+| SessionStart | `gtd-digest` | 捕捉箱の Inbox / Next を 1 日 1 回表示し、チェック済み行を Done へ移す |
 | SessionStart | `context-inject` | `.claude/tasks.md` の Next・進行中の作業・判断メモ・handoff の要点を、セクションごとの上限つきで注入 |
 | UserPromptSubmit | `context-save-reminder` / `claude-md-audit-reminder` / `chezmoi-drift-reminder` | 保存・週次点検・chezmoi のドリフトを知らせる |
 | PostToolUse | `context-save-git-trigger` | `git commit`・`gh pr create` の後に `context-save` の実行を促す（対象リポジトリに `.claude/context.md` があり、直近 15 分に保存しておらず、commit は 120 秒以内のものに限る） |
@@ -160,7 +160,6 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 | `/context-load` | `.claude/context.md` からコンテキストを復帰、同じプロジェクトの `.claude/tasks.md` の Next / Someday と `.claude/handoff.md`（他エージェントからの引き継ぎ）も提示 |
 | `/context-save` | プロジェクトの作業状態を `.claude/context.md` に保存（進行中の作業の完了 entry と 30 日超の entry を `context-tools.js` で `.claude/context-archive.md` へ原文のまま退避 + 20KB 注意 / 40KB 警告の 2 段サイズアラート）、次アクションを `tasks.md` の `## Next` に吸い上げ、`.claude/handoff.md` に Claude ↔ Codex の引き継ぎメモを書き出し |
 | `/eli5` † | 難解な概念・未知のコードベースを「大きな図と最小の言葉」だけの自己完結 HTML に変換し、scratchpad へ保存して `wslview` でブラウザ表示。外部リソース参照ゼロ・ブロック 3〜7 個・全体 300 字程度の制約付き。使い捨ての理解用で、残す文書は `/spec-writer` の担当 |
-| `/gtd-list` † | `~/ObsidianVault/00_meta/tasks.md` からタスクを表示 |
 | `/harness-audit` † | 週次点検: CLAUDE.md 監査（claude-md-improver に委譲）・memory の陳腐化・スキルの利用実績（`scripts/skill-usage.js` と Vault の台帳 `00_meta/skill-usage.json`）・判断メモ圧縮（自動適用。外したエントリは作業ログへ退避）。`/harness-audit memo` で判断メモ圧縮だけ。週次の通知は `claude-md-audit-reminder` hook が出す（Codex 側 `~/.agents/skills/` には判断メモ圧縮だけのミラーあり） |
 | `/image-prompt` † | 「こんな画像が欲しい」という日本語の一言から、AI っぽさを削った画像生成用の英語プロンプトを 1 本組み立てて返す。38 種の画風カタログ（手描き / フラット / ポップ / 印刷・版画 / 漫画 / 実務・教材）と AI っぽさ除去ブロックを内蔵し、用途から画風を自動選択。`SUBJECT / VISUAL STYLE / HUMAN-MADE CHARACTER / COMPOSITION / AVOID` の 5 ブロック構成で出力。画像自体は生成しない（Codex 側 `~/.agents/skills/` にミラーあり） |
 | `japanese-doc-style` | 論証を積む日本語文書（書籍の章・仕様書・設計ドキュメント）のスタイル規約（ロール変換型、執筆・推敲時に自動発動） |
@@ -168,7 +167,7 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 | `/ks-standup` † | 朝会の業務報告。前営業日（または `[YYYY-MM-DD]`）の業務分（org `ks-kentem` と会社アカウント `kentem-*` のリポジトリ）だけを、作業ログと GitHub の実績から「完了 / 対応中 / レビュー」の短い箇条書きにしてターミナルに出す（担当分は Issue 単位、レビューは提出日時で拾う PR 単位。gh で確かめられない事項は本文外の「要確認」へ） |
 | `/m365-agents-ts` † | Microsoft 365 Agents SDK (TypeScript) の開発支援リファレンス |
 | `/multi-persona-review` | 3〜5 人の専門ペルソナを並列 Agent で起動して読取専用レビューを行い、見落とし・別仮説・推奨アクションを統合 |
-| `/obsidian-daily` | GitHub アクティビティと作業ログからデイリーサマリーを生成（KPI 行・リポ別コミットグルーピング・作業ログ折り畳み callout の構成）。**複数 GH アカウント (`fantatchi` + `kentem-at-kato`) 対応**。Obsidian Core Daily notes テンプレ (`90_config/templates/daily_notes.md`) を SSOT として動的読み込み、Thino プラグインとの共存を考慮した `# Journal` セクション前提 |
+| `/obsidian-daily` | GitHub アクティビティと作業ログからデイリーサマリーを生成（KPI 行・リポ別コミットグルーピング・作業ログ折り畳み callout の構成）。**複数 GH アカウント (`fantatchi` + `kentem-at-kato`) 対応**。Obsidian Core Daily notes テンプレ (`90_config/templates/daily_notes.md`) を SSOT として動的読み込み、Thino プラグインとの共存を考慮した `# Journal` セクション前提。作成時に捕捉箱の Done の剪定（`prune-done.py`）も行う |
 | `/obsidian-log` | 作業ログを Obsidian に記録（自動記録についてはセクション参照） |
 | `/obsidian-mail` | デイリーサマリーを Gmail SMTP でメール送信（日報・週報。`/obsidian-mail daily\|weekly [YYYY-MM-DD]` で明示呼び出し、または火〜土 8:00 / 月 8:00 のローカル routine 経由） |
 | `/obsidian-resource` † | 調査メモ・参考リンク・ブログドラフトを Obsidian Vault に保存（`/obsidian-resource auto` でセッション内容から自動ドラフト化） |
@@ -190,9 +189,9 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 
 2026-07-07 の剪定で `frontend-patterns`（モデル既知の汎用知識）と `documentation-writer`（spec-writer と重複、Diátaxis 判断軸は `spec-writer/references/diataxis.md` へ吸収）を削除。
 
-## タスクを Claude 経由で管理する (/gtd-*)
+## 思いつきを捕捉箱で管理する
 
-思いつきを捕捉する GTD ベースの仕組み。`~/ObsidianVault/00_meta/tasks.md` を正本とし、追加と完了は主にモバイルの Obsidian で行う。チェック済みの行は SessionStart hook（`gtd-digest-hook.js`）が 1 日 1 回 Done へ移し、一覧と Done の剪定は `/gtd-list` が担う。Claude に「TODO として残して」と頼むと Inbox へ直接書く（2026-11-25 に使われていなかった `/gtd-add` / `/gtd-done` を撤去）。
+思いつきを捕捉する GTD ベースの仕組み。`~/ObsidianVault/00_meta/tasks.md` を正本とし、追加と完了は主にモバイルの Obsidian で行う。SessionStart hook（`gtd-digest-hook.js`）が 1 日 1 回、Inbox / Next を表示してチェック済みの行を Done へ移す。Done の剪定は `/obsidian-daily` の作成時に `prune-done.py` が行う。Claude に「TODO として残して」と頼むと Inbox へ直接書く（2026-11-25 に `/gtd-add` / `/gtd-done`、2026-12-15 に `/gtd-list` を撤去。いずれも手で起動されなかったため）。
 
 **場所と同期:**
 
@@ -218,27 +217,20 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 - [ ] #project/<name> タイトル [@key:value]
 ```
 
-- `#project/<name>` は**任意**。振り分け先が決まっているなら書く（後でその作業キューへ移すときの目印になる）。決まっていなければ付けない。`gtd-*` は **CWD からのプロジェクト推定をしない**（捕捉箱は CWD と無関係な思いつきの置き場のため）
+- `#project/<name>` は**任意**。振り分け先が決まっているなら書く（後でその作業キューへ移すときの目印になる）。決まっていなければ付けない。Claude の直接追記は **CWD からのプロジェクト推定をしない**（捕捉箱は CWD と無関係な思いつきの置き場のため）
 - Done に移す際はタイトル先頭に完了日（`YYYY-MM-DD`）を付加：`- [x] 2026-04-09 #project/... タイトル`
 - 任意メタデータ: `@since:2026-04-08`（Waiting 開始日）、`@due:2026-04-15`（期限）など
 
 **運用ルール:**
 
-- Done は **30 日**保持（30 日より前のエントリを `/gtd-list` 実行時に自動剪定し、Daily Note へ転記する。作業キューも同じ 30 日で `/context-save` が剪定する。2026-10-01 に 1 週間 / 2 週間から統一）。未完了行は登録日 `@added:` を持ち、30 日を超えた件数を `/gtd-list`・`/context-load` が知らせる
+- Done は **30 日**保持（30 日より前のエントリを `/obsidian-daily` の作成時に自動剪定し、Daily Note へ転記する。作業キューも同じ 30 日で `/context-save` が剪定する。2026-10-01 に 1 週間 / 2 週間から統一）。未完了行は登録日 `@added:` を持ち、30 日を超えた件数を SessionStart hook・`/context-load` が知らせる。捕捉箱の `@added:` はモバイルの QuickAdd が付け、補完はしない
 - 「やらない」と決めたタスクは Done に送らず、素の Edit で削除する
-- `/gtd-list` のデフォルトは **Inbox + Next** の表示（CWD によるプロジェクトフィルタはしない）
-
-**使いどころ:**
-
-| コマンド | 使う場面 |
-|----------|----------|
-| `/gtd-list` † | 「タスク一覧」「今やること」「TODO を見せて」 |
 
 ### CWD = `$HOME` のときの挙動（ホームワークスペース）
 
 ユーザーホーム (`~/`) は「**ホームワークスペース**」として扱う。プロジェクト単位で完結しない作業（スキル編集・tasks 管理・Obsidian 書き込み・個人 TODO 等）をここで行う場として位置付けている。
 
-- `/gtd-*` の書き先は **CWD によらず常に捕捉箱**（`~/ObsidianVault/00_meta/tasks.md`）。ホームワークスペースでも特別扱いはしない
+- 「TODO として残して」の書き先は **CWD によらず常に捕捉箱**（`~/ObsidianVault/00_meta/tasks.md`）。ホームワークスペースでも特別扱いはしない
 - ホームワークスペース自身の**作業キュー**は `~/.claude/tasks.md`（`/context-save` が書き `/context-load` が表示する。`~/` も 1 プロジェクトとして扱う）
 
 ## セッションをまたいで作業状態を引き継ぐ (/context-save, /context-load)
@@ -334,7 +326,7 @@ Vault が未配置でも `chezmoi apply` は警告を出して継続するが、
 |----------|----------|
 | `/obsidian-log` | 作業履歴を記録。セッションの区切りに。「今日の作業を記録して」 |
 | `/obsidian-resource` | 調査メモ・参考リンク・ブログドラフトを保存。「この調査結果をメモして」「ブログ書いて」。引数 `auto` でセッション内容から自動ドラフト化 |
-| `/obsidian-daily` | デイリーサマリーを生成（KPI 行・リポ別コミットグルーピング・作業ログ折り畳み callout）。複数 GH アカウント (`fantatchi` + `kentem-at-kato`) 対応。Obsidian Core Daily notes テンプレを SSOT として動的読み込み、Thino との共存に `# Journal` セクション前提。「今日のまとめ」「デイリーサマリー」 |
+| `/obsidian-daily` | デイリーサマリーを生成（KPI 行・リポ別コミットグルーピング・作業ログ折り畳み callout）。複数 GH アカウント (`fantatchi` + `kentem-at-kato`) 対応。Obsidian Core Daily notes テンプレを SSOT として動的読み込み、Thino との共存に `# Journal` セクション前提。「今日のまとめ」「デイリーサマリー」。作成時に捕捉箱の Done の剪定（`prune-done.py`）も行う |
 | `/obsidian-mail` | デイリーサマリーをメール送信（Gmail SMTP）。「日報メールして」「週報メール送って」。`/obsidian-mail daily\|weekly [YYYY-MM-DD]` で明示呼び出しする（`disable-model-invocation` は 2026-11 に外したが、送信の誤発火を避けるため明示呼び出しで使う）。火〜土 8:00（daily）/ 月 8:00（weekly）の **ローカル routine** から呼ぶ前提（リモート routine は Vault に到達できない） |
 
 **自動記録:**
