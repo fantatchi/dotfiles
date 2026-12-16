@@ -100,6 +100,8 @@ Codex の作業ログは Claude と同じ `20_log/YYYYMM/`、リソースは `30
 
 あわせて、`~/.codex/skills/` に 7/13 版の写し 8 つ（chezmoi 管理外）が残っていたので、`~/.codex/_legacy-skills-20260713/` へ移した。ユーザー Skill の正規の場所は `~/.agents/skills/` だが、旧パスも読み込まれるという報告がある（2026-12 時点で未確認）。同名の古い版が読まれるのを避けるため。
 
+2026-12-16: 利用実績が Claude（10/13〜）・Codex（5/19〜）とも 0 回だった `eli5` / `baseline-ui` / `cloud-solution-architect` / `image-prompt` / `m365-agents-ts` を両 harness から、`moomooapi` / `install-moomoo-opend` を Codex 側から撤去し、`.chezmoiremove` に登録した（ユーザー判断）。live の実体は `~/.cache/removed-skills-20261216/` へ退避した。9/01 までの Codex の記録では、スキル一覧の読み込み元が旧パス `~/.codex/skills/` だった（実際に読まれていた証拠）。
+
 ## chezmoi と Windows
 
 ユーザー管理対象は `dot_codex/AGENTS.md`、`dot_agents/skills/`、`dot_codex/scripts/`、`dot_codex/design/` とする。認証、config、セッション、Plugin、cache、ログ、SQLite は管理しない。Codex がユーザー Skill を探索する正規の場所は `~/.agents/skills/` とする。Windows の `.codex` と `.agents` は実ディレクトリを維持し、`AGENTS.md` と `~/.agents/skills/*/SKILL.md` で検出した各 Skill ディレクトリだけを WSL 側へ SymbolicLink で共有する。Windows の `.codex/skills/.system` は OS ローカルのまま保持する。

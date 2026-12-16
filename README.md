@@ -155,17 +155,12 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 
 | コマンド | 説明 |
 |----------|------|
-| `/baseline-ui` † | Tailwind プロジェクトの UI ベースライン検証（アニメーション時間・タイポスケール・アクセシビリティ） |
-| `/cloud-solution-architect` † | Azure Architecture Center ベストプラクティスに基づくクラウドアーキテクト・ロール変換 |
 | `/context-load` | `.claude/context.md` からコンテキストを復帰、同じプロジェクトの `.claude/tasks.md` の Next / Someday と `.claude/handoff.md`（他エージェントからの引き継ぎ）も提示 |
 | `/context-save` | プロジェクトの作業状態を `.claude/context.md` に保存（進行中の作業の完了 entry と 30 日超の entry を `context-tools.js` で `.claude/context-archive.md` へ原文のまま退避 + 20KB 注意 / 40KB 警告の 2 段サイズアラート）、次アクションを `tasks.md` の `## Next` に吸い上げ、`.claude/handoff.md` に Claude ↔ Codex の引き継ぎメモを書き出し |
-| `/eli5` † | 難解な概念・未知のコードベースを「大きな図と最小の言葉」だけの自己完結 HTML に変換し、scratchpad へ保存して `wslview` でブラウザ表示。外部リソース参照ゼロ・ブロック 3〜7 個・全体 300 字程度の制約付き。使い捨ての理解用で、残す文書は `/spec-writer` の担当 |
 | `/harness-audit` † | 週次点検: CLAUDE.md 監査（claude-md-improver に委譲）・memory の陳腐化・スキルの利用実績（`scripts/skill-usage.js` と Vault の台帳 `00_meta/skill-usage.json`）・判断メモ圧縮（自動適用。外したエントリは作業ログへ退避）。`/harness-audit memo` で判断メモ圧縮だけ。週次の通知は `claude-md-audit-reminder` hook が出す（Codex 側 `~/.agents/skills/` には判断メモ圧縮だけのミラーあり） |
-| `/image-prompt` † | 「こんな画像が欲しい」という日本語の一言から、AI っぽさを削った画像生成用の英語プロンプトを 1 本組み立てて返す。38 種の画風カタログ（手描き / フラット / ポップ / 印刷・版画 / 漫画 / 実務・教材）と AI っぽさ除去ブロックを内蔵し、用途から画風を自動選択。`SUBJECT / VISUAL STYLE / HUMAN-MADE CHARACTER / COMPOSITION / AVOID` の 5 ブロック構成で出力。画像自体は生成しない（Codex 側 `~/.agents/skills/` にミラーあり） |
 | `japanese-doc-style` | 論証を積む日本語文書（書籍の章・仕様書・設計ドキュメント）のスタイル規約（ロール変換型、執筆・推敲時に自動発動） |
 | `japanese-article-style` | 一人称の記事（体験記・ブログ・Obsidian 記事ノート）向けに、モデルが知り得ない環境固有の事項だけを定める: 書き手はユーザー・内輪の語の言い換え・観測範囲の明示・事実の等級・段落整形。書き上げた後の推敲手順（`references/revise.md`。nanaism/yomiyasu を要約、2026-12-03 の A/B で採用）も持つ（ロール変換型、自動発動。Codex 側 `~/.agents/skills/` にミラーあり。執筆時の文章一般論は 2026-10-01 の A/B 検証で撤去、`docs/japanese-article-style-retired.md`） |
 | `/ks-standup` † | 朝会の業務報告。前営業日（または `[YYYY-MM-DD]`）の業務分（org `ks-kentem` と会社アカウント `kentem-*` のリポジトリ）だけを、作業ログと GitHub の実績から「完了 / 対応中 / レビュー」の短い箇条書きにしてターミナルに出す（担当分は Issue 単位、レビューは提出日時で拾う PR 単位。gh で確かめられない事項は本文外の「要確認」へ） |
-| `/m365-agents-ts` † | Microsoft 365 Agents SDK (TypeScript) の開発支援リファレンス |
 | `/multi-persona-review` | 3〜5 人の専門ペルソナを並列 Agent で起動して読取専用レビューを行い、見落とし・別仮説・推奨アクションを統合 |
 | `/obsidian-daily` | GitHub アクティビティと作業ログからデイリーサマリーを生成（KPI 行・リポ別コミットグルーピング・作業ログ折り畳み callout の構成）。**複数 GH アカウント (`fantatchi` + `kentem-at-kato`) 対応**。Obsidian Core Daily notes テンプレ (`90_config/templates/daily_notes.md`) を SSOT として動的読み込み、Thino プラグインとの共存を考慮した `# Journal` セクション前提。作成時に捕捉箱の Done の剪定（`prune-done.py`）も行う |
 | `/obsidian-log` | 作業ログを Obsidian に記録（自動記録についてはセクション参照） |

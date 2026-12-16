@@ -1,6 +1,6 @@
 # プロジェクトルートの決め方（土台 = main checkout）
 
-`.claude/` 配下の正本（context.md / tasks.md / handoff.md / progress.md / reviews/ / work/ など）を置くルートの決め方。context-save / context-load / pr-review / ks-standup / eli5 と hook（`scripts/context-save-hooks.js` / `scripts/context-inject.*`）が共通で使う。「プロジェクト名」の節は context-save・session-save・obsidian-log・harness-audit（判断メモの退避ログ）が使う。
+`.claude/` 配下の正本（context.md / tasks.md / handoff.md / progress.md / reviews/ / work/ など）を置くルートの決め方。context-save / context-load / pr-review / ks-standup と hook（`scripts/context-save-hooks.js` / `scripts/context-inject.*`）が共通で使う。「プロジェクト名」の節は context-save・session-save・obsidian-log・harness-audit（判断メモの退避ログ）が使う。
 
 ## 規則
 

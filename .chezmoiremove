@@ -23,3 +23,15 @@
 AGENTS.md
 .claude/skills/gtd-list
 .agents/skills/gtd-list
+.claude/skills/eli5
+.claude/skills/baseline-ui
+.claude/skills/cloud-solution-architect
+.claude/skills/image-prompt
+.claude/skills/m365-agents-ts
+.agents/skills/eli5
+.agents/skills/baseline-ui
+.agents/skills/cloud-solution-architect
+.agents/skills/image-prompt
+.agents/skills/m365-agents-ts
+.agents/skills/moomooapi
+.agents/skills/install-moomoo-opend

@@ -221,7 +221,7 @@ agent が `needs_confirmation` で終わったら、Muse は `handoff.md` の該
 | 大量のファイル・資料を読む調査（書き換えが少ない作業） | agy | Gemini は一度に読める量が大きいとされる（一般的な評判で、この環境では未検証）。Codex 側のスキルは読めるので、context-load / save の流れは守れる |
 | Claude・Codex が使用量の上限に近いとき | agy | 使用量の逃がし先（別のサブスク） |
 
-agy の役割は、受け入れテストと実際の運用結果を見てユーザーと見直す。Claude にしか無いスキル（`obsidian-daily` `obsidian-mail` `ks-standup` `baseline-ui` など）が要る作業は agy に回さない。
+agy の役割は、受け入れテストと実際の運用結果を見てユーザーと見直す。Claude にしか無いスキル（`obsidian-daily` `obsidian-mail` `ks-standup` など）が要る作業は agy に回さない。
 
 ### 6-2. 使用量
 
