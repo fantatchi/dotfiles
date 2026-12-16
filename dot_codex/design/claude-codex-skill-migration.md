@@ -88,6 +88,18 @@ Codex の作業ログは Claude と同じ `20_log/YYYYMM/`、リソースは `30
 | `pr-review` | 子エージェントに所見を 2 通以上に分けて送らせる、フォールバック後に遅れて届いた所見を 4 節の裏取り対象に取り込む |
 | `eli5` / `image-prompt` | 9/25 の圧縮版から再生成（frontmatter 簡略化、`$ARGUMENTS` → 引数表現、ツール読み替え注記、eli5 の保存先 `/tmp/eli5/`、`&&` の permission 注記は Claude 固有なので削除） |
 
+2026-12-16 の追従（暫定・環境依存を決定論として書かない規約 `shared/durable-rules.md` の新設に合わせた全体の棚卸し）:
+
+| スキル | 内容 |
+|---|---|
+| `spec-writer` | 10/13 以降は 9/25 の圧縮前の本文が残り、`--key-color` などの古い値もあったため、SKILL.md と references を Claude 版から作り直した。適応は `CLAUDE.md` → `AGENTS.md`（SKILL.md の 2 か所）と references のパス `~/.claude/skills/spec-writer/` → `~/.agents/...` だけ。`agents/openai.yaml` は残した |
+| `context-save` | 判断メモに前提と再検討トリガーを添える（SKILL.md・template.md） |
+| `session-review` | AGENTS.md 更新の前に知見の種類を分ける Step 1.5、スキル改善の判定 1 行 |
+| `eli5` | 「残す」ときのルートを `shared/project-root.md` で決める（11/27 の追従漏れ） |
+| `pr-review` / `harness-audit` | 追従不要。Claude 側の差分（EnterWorktree の扱い、CLAUDE.md 監査・memory の陳腐化）は、Codex 版に該当する手順が無い |
+
+あわせて、`~/.codex/skills/` に 7/13 版の写し 8 つ（chezmoi 管理外）が残っていたので、`~/.codex/_legacy-skills-20260713/` へ移した。ユーザー Skill の正規の場所は `~/.agents/skills/` だが、旧パスも読み込まれるという報告がある（2026-12 時点で未確認）。同名の古い版が読まれるのを避けるため。
+
 ## chezmoi と Windows
 
 ユーザー管理対象は `dot_codex/AGENTS.md`、`dot_agents/skills/`、`dot_codex/scripts/`、`dot_codex/design/` とする。認証、config、セッション、Plugin、cache、ログ、SQLite は管理しない。Codex がユーザー Skill を探索する正規の場所は `~/.agents/skills/` とする。Windows の `.codex` と `.agents` は実ディレクトリを維持し、`AGENTS.md` と `~/.agents/skills/*/SKILL.md` で検出した各 Skill ディレクトリだけを WSL 側へ SymbolicLink で共有する。Windows の `.codex/skills/.system` は OS ローカルのまま保持する。
