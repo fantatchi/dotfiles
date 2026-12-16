@@ -36,7 +36,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, Skill
 - Codex のグローバル: live の `~/.codex/AGENTS.md`（CLAUDE.md をほぼ写した二重管理。Codex 版 harness-audit は判断メモ圧縮しか持たないので、ここで見る）。CLAUDE.md 側に入れた変更が AGENTS.md に写っているか、ずれも提案に含める。編集後は `chezmoi re-add ~/.codex/AGENTS.md`
 - 今いるプロジェクトの `./CLAUDE.md`（あれば）
 
-監査の基準は memory `feedback_claude-md-audit-cant-know`（モデルが知り得ないことだけ残す）。
+監査の基準は memory `feedback_claude-md-audit-cant-know`（モデルが知り得ないことだけ残す）。あわせて、暫定・環境依存なのに前提も確認日も無い規則と、確認日から 3 か月以上経った規則を拾い、今も正しいかを 1 行の問いとして出す（判定はユーザー。書き方は `~/.claude/skills/shared/durable-rules.md`、memory 側の同じ観点は `references/memory-staleness.md` の 4）。
 
 あわせて、前回の監査以降に `/insights` が記録したセッションごとの摩擦も材料にする。既存の規約と突き合わせ、手当てが無いものや再発したものだけを提案に足す（手順は `references/insights-friction.md`）。
 
