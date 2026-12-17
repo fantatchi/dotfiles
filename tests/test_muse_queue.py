@@ -22,6 +22,19 @@ with (home / 'calls').open('a') as out:
     out.write(project + '\\n')
 if mode == 'busy':
     sys.exit(75)
+if mode == 'busy-stderr':
+    print('muse-run: busy (interactive_session): local interactive claude (pid 42) in x', file=sys.stderr)
+    sys.exit(75)
+if mode in ('busy-rejects', 'inner-reject'):
+    muse = home / '.muse'
+    muse.mkdir(exist_ok=True)
+    phase = 'outer' if mode == 'busy-rejects' else 'inner'
+    row = {'agent': agent, 'project': project, 'phase': phase,
+           'reason_code': 'lock_held', 'reason': 'lock held for ' + project}
+    with (muse / 'rejects.jsonl').open('a') as out:
+        out.write(json.dumps(row) + '\\n')
+    if mode == 'busy-rejects':
+        sys.exit(75)
 if mode == 'active':
     (home / ('session-' + project)).touch()
 if mode in ('done', 'needs_confirmation'):
@@ -189,6 +202,77 @@ exec "$@"
         self.assertFalse(self.path("results", job).exists())
         self.tick()
         self.assertEqual((self.home / "calls").read_text().splitlines(), ["one"])
+
+    def audit_rows(self, status):
+        rows = [json.loads(line) for line in (self.queue / "audit.jsonl").read_text().splitlines()]
+        return [row for row in rows if row["status"] == status]
+
+    def test_busy_reason_from_stderr(self):
+        self.mode("busy-stderr")
+        job = self.submit()
+        self.tick()
+        result = self.result(job)
+        self.assertEqual(result["status"], "busy")
+        self.assertEqual(result["reason_code"], "interactive_session")
+        self.assertIn("pid 42", result["reason"])
+        self.assertEqual(self.audit_rows("busy")[0]["reason_code"], "interactive_session")
+
+    def test_busy_reason_from_rejects_on_retry_then_expire(self):
+        muse = self.home / ".muse"
+        muse.mkdir()
+        # 起動前からある行は拾わない。
+        stale = {"agent": "codex", "project": "one", "reason_code": "session_running", "reason": "old"}
+        (muse / "rejects.jsonl").write_text(json.dumps(stale) + "\n")
+        self.mode("busy-rejects")
+        job = self.submit("codex", "one", "--retry-until", "1h")
+        self.tick()
+        retry = self.audit_rows("retry_scheduled")[0]
+        self.assertEqual((retry["reason_code"], retry["reason"]), ("lock_held", "lock held for one"))
+        path = self.path("inbox", job)
+        data = json.loads(path.read_text())
+        data["retry_until"] = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        path.write_text(json.dumps(data))
+        self.tick()
+        result = self.result(job)
+        self.assertEqual(result["status"], "expired")
+        self.assertEqual(result["reason_code"], "lock_held")
+        self.assertEqual(result["last_busy"]["phase"], "outer")
+        self.assertEqual(self.audit_rows("expired")[0]["reason_code"], "lock_held")
+
+    def test_inner_reject_reason(self):
+        self.mode("inner-reject")
+        job = self.submit()
+        self.tick()
+        self.tick()
+        result = self.result(job)
+        self.assertEqual((result["status"], result["reason_code"]), ("busy", "lock_held"))
+        self.assertEqual(result["last_busy"]["phase"], "inner")
+
+    def test_inner_without_reject_is_no_session(self):
+        self.mode("no-log")
+        job = self.submit()
+        self.tick()
+        self.tick()
+        self.assertEqual(self.result(job)["reason_code"], "no_session")
+
+    def test_deferred_reason_audited_once(self):
+        first = self.submit()
+        same = self.submit("agy", "one")
+        self.tick()
+        self.tick()
+        deferred = self.audit_rows("deferred")
+        self.assertEqual([(row["id"], row["reason_code"]) for row in deferred], [(same, "project_running")])
+        data = json.loads(self.path("inbox", same).read_text())
+        self.assertEqual(data["_last_busy"]["reason_code"], "project_running")
+        self.assertTrue(self.path("running", first).exists())
+
+    def test_global_limit_reason(self):
+        self.env["TMUX"] = "test-server"
+        (self.home / "session-three").touch()
+        (self.home / "session-four").touch()
+        self.submit()
+        self.tick()
+        self.assertEqual(self.audit_rows("deferred")[0]["reason_code"], "global_limit")
 
     def test_invalid_json_and_project(self):
         job = self.submit()
