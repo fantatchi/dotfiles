@@ -25,7 +25,8 @@ session-save の後段から呼ぶ。**どんな失敗でも exit 0** で 1 行�
     {
       "team_key": "<Linear のチームキー>",    # 必須
       "projects": { "<プロジェクトルートのディレクトリ名>": "<Linear Project 名>" },
-      "someday_label": "<ラベル名>"        # 任意。チームに同名ラベルがあれば Someday に付ける
+      "someday_label": "<ラベル名>",       # 任意。チームに同名ラベルがあれば Someday に付ける
+      "projects_dir": "<projects のフォルダが並ぶ場所>"  # 任意。--all で使う。既定 ~/work
     }
   状態・ログ: ~/.local/state/linear-sync/{<dir名>.json, sync.log}
 
@@ -395,23 +396,53 @@ def sync(project_root: Path, dry_run: bool) -> str:
     return msg
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--project-root", default=os.getcwd())
-    ap.add_argument("--dry-run", action="store_true", help="Linear に書かず計画だけ出す")
-    ap.add_argument("--strict", action="store_true", help="失敗を非 0 で返す（手動確認用）")
-    a = ap.parse_args()
-    root = Path(a.project_root).expanduser().resolve()
+def run_one(root: Path, dry_run: bool) -> bool:
+    """1 プロジェクトを同期して要約を 1 行出す。成功なら True。"""
     try:
-        msg = sync(root, a.dry_run)
+        msg = sync(root, dry_run)
         log(f"{root.name}: {msg}")
         print(f"Linear 同期: {msg}")
-        return 0
+        return True
     except Exception as e:  # セッション保存を壊さないため全例外を握る
         log(f"{root.name}: 失敗: {type(e).__name__}: {e}\n{traceback.format_exc()}")
         print(f"Linear 同期: 失敗（詳細 {LOG_PATH}）: {e}")
-        return 1 if a.strict else 0
+        return False
 
+
+def run_all(dry_run: bool) -> bool:
+    """config の projects を全部同期する（Cycle 開始時の定期実行用）。1 件でも失敗したら False。"""
+    try:
+        cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except Exception as e:
+        log(f"--all: 失敗: config を読めない: {e}")
+        print(f"Linear 同期: 失敗（config を読めない）: {e}")
+        return False
+    base = Path(cfg.get("projects_dir") or "~/work").expanduser()
+    ok = True
+    for name in (cfg.get("projects") or {}):
+        root = base / name
+        if not root.is_dir():
+            log(f"{name}: フォルダなし（{root}）で skip")
+            print(f"Linear 同期: {name}: フォルダなし（{root}）")
+            continue
+        ok = run_one(root.resolve(), dry_run) and ok
+    return ok
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--project-root", default=None)
+    ap.add_argument("--all", action="store_true", help="config の projects を全部同期する（projects_dir の下）")
+    ap.add_argument("--dry-run", action="store_true", help="Linear に書かず計画だけ出す")
+    ap.add_argument("--strict", action="store_true", help="失敗を非 0 で返す（手動確認用）")
+    a = ap.parse_args()
+    if a.all and a.project_root:
+        ap.error("--all と --project-root は同時に指定できない")
+    if a.all:
+        ok = run_all(a.dry_run)
+    else:
+        ok = run_one(Path(a.project_root or os.getcwd()).expanduser().resolve(), a.dry_run)
+    return 0 if ok or not a.strict else 1
 
 if __name__ == "__main__":
     sys.exit(main())

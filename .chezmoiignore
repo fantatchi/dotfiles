@@ -38,3 +38,8 @@ tests/**
 !.muse/prompts/claude-obsidian-daily.txt
 !.muse/prompts/claude-obsidian-mail-daily.txt
 !.muse/prompts/lint-article.txt
+
+# 週次の Linear 同期は Linux だけに配る（有効化は同期を使うホストで手作業）
+{{ if ne .chezmoi.os "linux" }}
+.config/systemd/user/linear-sync-weekly.*
+{{ end }}
