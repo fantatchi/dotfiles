@@ -7,6 +7,11 @@ session-save の後段から呼ぶ。**どんな失敗でも exit 0** で 1 行�
 同期の向き: tasks.md → Linear（片方向）。tasks.md が正本。
   - `## Next` の未完了行     → Issue（状態: type=unstarted の先頭。通常 Todo）
   - `## Someday` の未完了行  → Issue（状態: type=backlog の先頭。通常 Backlog）+ 任意ラベル
+  - Next の Issue はチームの現在の Cycle（activeCycle）へ入れ、Someday の Issue は Cycle から外す。
+    Cycle が無効・現在の Cycle が無い（開始前など）ときは Cycle に触らない。終わらなかった Issue の
+    翌 Cycle への繰り越しは Linear 側の設定に任せる
+  - Someday ↔ Next の移動に合わせて someday_label を付け外しする（他のラベルには触らない）
+  - 状態・Cycle・ラベルを合わせるのは Linear 側で未着手（unstarted / backlog）のものだけ
   - 同期済みの行が `## Done` へ移った → Issue を type=completed（Done）へ
   - 同期済みの行が tasks.md から消えた → Issue を type=canceled へ
   - 本スクリプトが作成・紐付けしていない Issue（人や他のエージェントが作った Issue）は閉じない
@@ -20,7 +25,7 @@ session-save の後段から呼ぶ。**どんな失敗でも exit 0** で 1 行�
     {
       "team_key": "<Linear のチームキー>",    # 必須
       "projects": { "<プロジェクトルートのディレクトリ名>": "<Linear Project 名>" },
-      "someday_label": "判断待ち"          # 任意。チームに同名ラベルがあれば Someday に付ける
+      "someday_label": "<ラベル名>"        # 任意。チームに同名ラベルがあれば Someday に付ける
     }
   状態・ログ: ~/.local/state/linear-sync/{<dir名>.json, sync.log}
 
@@ -155,6 +160,7 @@ class Linear:
             """query($key: String!, $pname: String!, $lname: String!) {
                teams(first: 1, filter: {key: {eq: $key}}) { nodes {
                  id key
+                 activeCycle { id number }
                  states(first: 50) { nodes { id name type position } }
                  labels(first: 5, filter: {name: {eq: $lname}}) { nodes { id name } }
                  projects(first: 5, filter: {name: {eq: $pname}}) { nodes { id name } }
@@ -172,7 +178,8 @@ class Linear:
             d = self.gql(
                 """query($pid: ID!, $after: String) {
                      issues(first: 100, after: $after, filter: {project: {id: {eq: $pid}}}) {
-                       nodes { id identifier title state { id type name } }
+                       nodes { id identifier title state { id type name } cycle { id }
+                               labels(first: 20) { nodes { id } } }
                        pageInfo { hasNextPage endCursor }
                 } }""",
                 {"pid": project_id, "after": after},
@@ -185,18 +192,19 @@ class Linear:
     def create(self, inp: dict) -> dict:
         d = self.gql(
             """mutation($input: IssueCreateInput!) { issueCreate(input: $input) {
-                 success issue { id identifier title state { id type name } } } }""",
+                 success issue { id identifier title state { id type name } cycle { id }
+                                 labels(first: 20) { nodes { id } } } } }""",
             {"input": inp},
         )
         if not d["issueCreate"]["success"]:
             raise SyncError("issueCreate が success=false")
         return d["issueCreate"]["issue"]
 
-    def set_state(self, issue_id: str, state_id: str) -> None:
+    def update(self, issue_id: str, inp: dict) -> None:
         d = self.gql(
-            """mutation($id: String!, $sid: String!) {
-                 issueUpdate(id: $id, input: {stateId: $sid}) { success } }""",
-            {"id": issue_id, "sid": state_id},
+            """mutation($id: String!, $input: IssueUpdateInput!) {
+                 issueUpdate(id: $id, input: $input) { success } }""",
+            {"id": issue_id, "input": inp},
         )
         if not d["issueUpdate"]["success"]:
             raise SyncError(f"issueUpdate({issue_id}) が success=false")
@@ -291,6 +299,7 @@ def sync(project_root: Path, dry_run: bool) -> str:
     label_id = None
     if cfg.get("someday_label"):
         label_id = next((l["id"] for l in team["labels"]["nodes"] if l["name"] == cfg["someday_label"]), None)
+    cycle = team.get("activeCycle")  # Cycle 無効・開始前は None
 
     existing = api.project_issues(proj["id"])
     by_id = {i["id"]: i for i in existing}
@@ -329,6 +338,8 @@ def sync(project_root: Path, dry_run: bool) -> str:
                 }
                 if sec == "Someday" and label_id:
                     inp["labelIds"] = [label_id]
+                if sec == "Next" and cycle:
+                    inp["cycleId"] = cycle["id"]
                 issue = api.create(inp)
                 created += 1
                 log(f"{name}: 作成 {issue['identifier']}: {title}")
@@ -336,10 +347,30 @@ def sync(project_root: Path, dry_run: bool) -> str:
                                 "title": title, "section": sec, "since": now}
         # 状態合わせ: Linear 側で完了・取消・着手中にされたものは触らない（人の操作を上書きしない）
         cur = issue["state"]["type"]
-        if cur in ("unstarted", "backlog") and issue["state"]["id"] != want["id"]:
-            api.set_state(issue["id"], want["id"])
-            moved += 1
-            log(f"{name}: {issue['identifier']} を {want['name']} へ")
+        if cur in ("unstarted", "backlog"):
+            upd, what = {}, []
+            if issue["state"]["id"] != want["id"]:
+                upd["stateId"] = want["id"]
+                what.append(want["name"])
+            cur_cycle = (issue.get("cycle") or {}).get("id")
+            if sec == "Next" and cycle and cur_cycle != cycle["id"]:
+                upd["cycleId"] = cycle["id"]
+                what.append(f"Cycle {cycle['number']}")
+            elif sec == "Someday" and cycle and cur_cycle:
+                upd["cycleId"] = None
+                what.append("Cycle から外す")
+            if label_id:
+                has = label_id in {l["id"] for l in (issue.get("labels") or {}).get("nodes", [])}
+                if sec == "Someday" and not has:
+                    upd["addedLabelIds"] = [label_id]
+                    what.append(f"+{cfg['someday_label']}")
+                elif sec == "Next" and has:
+                    upd["removedLabelIds"] = [label_id]
+                    what.append(f"-{cfg['someday_label']}")
+            if upd:
+                api.update(issue["id"], upd)
+                moved += 1
+                log(f"{name}: {issue['identifier']} を更新: {' / '.join(what)}")
         elif cur in ("completed", "canceled"):
             log(f"{name}: {issue['identifier']} は Linear 側で {issue['state']['name']}（tasks.md では未完了）。触らない")
             closed_in_linear.append(f"{issue['identifier']} {it['title'][:30]}")
@@ -348,7 +379,7 @@ def sync(project_root: Path, dry_run: bool) -> str:
     for key, rec, typ in p["close"]:
         issue = by_id.get(rec["id"])
         if issue and issue["state"]["type"] not in ("completed", "canceled"):
-            api.set_state(issue["id"], st[typ]["id"])
+            api.update(issue["id"], {"stateId": st[typ]["id"]})
             closed += 1
             log(f"{name}: {rec.get('identifier')} を {st[typ]['name']} へ（tasks.md で{'完了' if typ == 'completed' else '消滅'}）")
         links.pop(key, None)
@@ -357,7 +388,7 @@ def sync(project_root: Path, dry_run: bool) -> str:
     tmp = state_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(state_path)
-    msg = (f"{name} → {project_name}: 作成 {created} / 既存に紐付け {linked_n} / 状態変更 {moved}"
+    msg = (f"{name} → {project_name}: 作成 {created} / 既存に紐付け {linked_n} / 更新 {moved}"
            f" / クローズ {closed}（未完了 {len(p['open'])} 件）")
     if closed_in_linear:
         msg += f" / Linear 側で完了 {len(closed_in_linear)} 件: " + "、".join(closed_in_linear)
