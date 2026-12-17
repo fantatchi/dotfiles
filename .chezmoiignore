@@ -32,6 +32,7 @@ tests/**
 .muse/prompts/*
 .muse/prompts/*/**
 !.muse/prompts/ai-digest.txt
+!.muse/prompts/frontend-security.txt
 !.muse/prompts/claude-kabuto-daily.txt
 !.muse/prompts/claude-yoroi-daily.txt
 !.muse/prompts/claude-obsidian-daily.txt
