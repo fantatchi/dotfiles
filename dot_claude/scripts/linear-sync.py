@@ -10,6 +10,8 @@ session-save の後段から呼ぶ。**どんな失敗でも exit 0** で 1 行�
   - 同期済みの行が `## Done` へ移った → Issue を type=completed（Done）へ
   - 同期済みの行が tasks.md から消えた → Issue を type=canceled へ
   - 本スクリプトが作成・紐付けしていない Issue（人や他のエージェントが作った Issue）は閉じない
+  - Linear 側で完了・取消にされた Issue は開き直さず、tasks.md も書き換えない。tasks.md では未完了の
+    ものを要約の 1 行に「Linear 側で完了」として出す（tasks.md への反映は呼び出し側が人に確かめる）
 重複防止: 状態ファイルの「行キー → Issue」対応表で照合し、未登録の行は Linear プロジェクト内の
 同名 Issue（canceled 以外）があればそれに紐付ける（新規作成しない）。
 
@@ -299,6 +301,7 @@ def sync(project_root: Path, dry_run: bool) -> str:
 
     links = state.setdefault("issues", {})
     created = linked_n = moved = closed = 0
+    closed_in_linear: list[str] = []
     now = dt.date.today().isoformat()
 
     for it, sec in p["open"]:
@@ -339,6 +342,7 @@ def sync(project_root: Path, dry_run: bool) -> str:
             log(f"{name}: {issue['identifier']} を {want['name']} へ")
         elif cur in ("completed", "canceled"):
             log(f"{name}: {issue['identifier']} は Linear 側で {issue['state']['name']}（tasks.md では未完了）。触らない")
+            closed_in_linear.append(f"{issue['identifier']} {it['title'][:30]}")
         links[it["key"]]["section"] = sec
 
     for key, rec, typ in p["close"]:
@@ -353,8 +357,11 @@ def sync(project_root: Path, dry_run: bool) -> str:
     tmp = state_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(state_path)
-    return (f"{name} → {project_name}: 作成 {created} / 既存に紐付け {linked_n} / 状態変更 {moved}"
-            f" / クローズ {closed}（未完了 {len(p['open'])} 件）")
+    msg = (f"{name} → {project_name}: 作成 {created} / 既存に紐付け {linked_n} / 状態変更 {moved}"
+           f" / クローズ {closed}（未完了 {len(p['open'])} 件）")
+    if closed_in_linear:
+        msg += f" / Linear 側で完了 {len(closed_in_linear)} 件: " + "、".join(closed_in_linear)
+    return msg
 
 
 def main() -> int:
