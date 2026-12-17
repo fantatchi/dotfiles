@@ -8,7 +8,7 @@
 # キーは2種類あり判定が異なる:
 #   - path 系キー (task_store / task_store_probe / vault / vault_dirs / gh_accounts):
 #       値は「空 / パス・配列」の二状態（off は取らない）。空 → その連携は無効（standalone）
-#   - bool 系キー (memory_promotion / progress_map / daily_mail):
+#   - bool 系キー (memory_promotion / progress_map / daily_mail / linear_sync):
 #       値は「on / off / 未設定」。on のみ有効、off・未設定は無効。probe 判定はしない
 #   ※ progress_map / project_task_store は外部資源でなく各リポジトリ内 .claude/ を見るだけの
 #     project-local キーだが、連携の on/off をここで集中管理するため同居させている
@@ -24,6 +24,7 @@ vault_dirs:                                     # Vault サブディレクトリ
 memory_promotion: on      # MEMORY.md 昇格提案の有効/無効（context-save の判断メモ昇格）
 progress_map: on          # .claude/progress.md 連携（project-local・外部依存なしなので既定 on）
 daily_mail: on            # obsidian-mail 連携（daily サマリーのメール送信）
+linear_sync: on           # session-save 後段の tasks.md → Linear 同期（scripts/linear-sync.py）。キー・対応表はマシンローカル（~/.config/linear-sync/ と keyring）で、無い環境は skip
 gh_accounts:              # obsidian-daily が集約する GitHub アカウント。空 → アクティブ 1 アカウントのみ
   - fantatchi
   - kentem-at-kato
@@ -47,7 +48,7 @@ gh_accounts:              # obsidian-daily が集約する GitHub アカウン�
 
 **skip 理由は (a) と (c) を区別して報告する**: 同じ skip でも (a) は「**未設定**（連携を使わない／設定漏れ）」、(c) は「**未同期**（パスは設定済みだが probe 不在＝同期待ち）」で、ユーザーの対処が逆になる（(a) は値を設定、(c) は同期完了を待つ／設定はそのまま）。skip を報告するスキルは、可能なら `skip（未設定）` / `skip（未同期: probe 不在）` のように理由を添える。
 
-**bool 系キー**（memory_promotion / progress_map / daily_mail）の場合は probe 判定をせず:
+**bool 系キー**（memory_promotion / progress_map / daily_mail / linear_sync）の場合は probe 判定をせず:
    - キーが `on` → 実行 / `off`・未設定 → skip
 
 各キーの用途・参照スキル・未設定時の挙動は frontmatter のインラインコメントが正本。`obsidian-mail` は `daily_mail` だけを見て、Vault パスはコード側の直書き（resolver を読まない）。
