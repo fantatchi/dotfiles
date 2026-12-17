@@ -9,14 +9,14 @@ session-save の後段から呼ぶ。**どんな失敗でも exit 0** で 1 行�
   - `## Someday` の未完了行  → Issue（状態: type=backlog の先頭。通常 Backlog）+ 任意ラベル
   - 同期済みの行が `## Done` へ移った → Issue を type=completed（Done）へ
   - 同期済みの行が tasks.md から消えた → Issue を type=canceled へ
-  - 本スクリプトが作成・紐付けしていない Issue（ハロ等が作った Issue）は閉じない
+  - 本スクリプトが作成・紐付けしていない Issue（人や他のエージェントが作った Issue）は閉じない
 重複防止: 状態ファイルの「行キー → Issue」対応表で照合し、未登録の行は Linear プロジェクト内の
 同名 Issue（canceled 以外）があればそれに紐付ける（新規作成しない）。
 
 設定（いずれもリポジトリ・chezmoi の外。秘密情報はここに置かない）:
   ~/.config/linear-sync/config.json
     {
-      "team_key": "FAN",
+      "team_key": "<Linear のチームキー>",    # 必須
       "projects": { "<プロジェクトルートのディレクトリ名>": "<Linear Project 名>" },
       "someday_label": "判断待ち"          # 任意。チームに同名ラベルがあれば Someday に付ける
     }
@@ -146,15 +146,18 @@ class Linear:
             raise SyncError("GraphQL: " + "; ".join(x.get("message", "?") for x in data["errors"]))
         return data["data"]
 
-    def team(self, key: str) -> dict:
+    def team(self, key: str, project_name: str, label_name: str) -> dict:
+        # Linear のクエリ複雑度上限（10000）は first の積で効くため、プロジェクトとラベルは
+        # 名前で絞り込んで取る（labels(first:250)+projects(first:100) で 24560 になり拒否された）
         d = self.gql(
-            """query($key: String!) { teams(filter: {key: {eq: $key}}) { nodes {
+            """query($key: String!, $pname: String!, $lname: String!) {
+               teams(first: 1, filter: {key: {eq: $key}}) { nodes {
                  id key
-                 states { nodes { id name type position } }
-                 labels(first: 250) { nodes { id name } }
-                 projects(first: 100) { nodes { id name } }
+                 states(first: 50) { nodes { id name type position } }
+                 labels(first: 5, filter: {name: {eq: $lname}}) { nodes { id name } }
+                 projects(first: 5, filter: {name: {eq: $pname}}) { nodes { id name } }
             } } }""",
-            {"key": key},
+            {"key": key, "pname": project_name, "lname": label_name},
         )
         nodes = d["teams"]["nodes"]
         if not nodes:
@@ -247,6 +250,9 @@ def sync(project_root: Path, dry_run: bool) -> str:
     project_name = cfg.get("projects", {}).get(name)
     if not project_name:
         return f"skip（対応表に {name} なし）"
+    team_key = cfg.get("team_key")
+    if not team_key:
+        return "skip（未設定: config.json に team_key なし）"
     if not tasks_path.exists():
         return "skip（tasks.md なし）"
 
@@ -274,7 +280,7 @@ def sync(project_root: Path, dry_run: bool) -> str:
         return lines[0]
 
     api = Linear(token)
-    team = api.team(cfg.get("team_key", "FAN"))
+    team = api.team(team_key, project_name, cfg.get("someday_label") or "")
     proj = next((x for x in team["projects"]["nodes"] if x["name"] == project_name), None)
     if not proj:
         raise SyncError(f"Linear Project「{project_name}」がチーム {team['key']} に無い")
