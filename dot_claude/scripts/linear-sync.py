@@ -43,6 +43,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import sys
 import traceback
 import urllib.error
@@ -334,7 +335,7 @@ def sync(project_root: Path, dry_run: bool) -> str:
                     "projectId": proj["id"],
                     "title": title,
                     "stateId": want["id"],
-                    "description": f"{it['title']}\n\n---\na8 の `{name}/.claude/tasks.md`（{sec}）から同期。"
+                    "description": f"{it['title']}\n\n---\n{socket.gethostname()} の `{name}/.claude/tasks.md`（{sec}）から同期。"
                                    f"tasks.md が正本です。\n{MARKER}",
                 }
                 if sec == "Someday" and label_id:
