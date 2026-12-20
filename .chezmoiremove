@@ -35,3 +35,6 @@ AGENTS.md
 .agents/skills/m365-agents-ts
 .agents/skills/moomooapi
 .agents/skills/install-moomoo-opend
+.claude/scripts/linear-sync.py
+.config/systemd/user/linear-sync-weekly.service
+.config/systemd/user/linear-sync-weekly.timer
