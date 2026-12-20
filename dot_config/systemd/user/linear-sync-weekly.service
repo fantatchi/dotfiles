@@ -1,8 +1,0 @@
-[Unit]
-Description=Sync every project's tasks.md to Linear at the start of each Cycle
-ConditionPathExists=%h/.config/linear-sync/config.json
-
-[Service]
-Type=oneshot
-Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/python3 %h/.claude/scripts/linear-sync.py --all --strict

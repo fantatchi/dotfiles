@@ -1,7 +1,7 @@
 ---
 name: session-save
 description: 'セッションの作業ログ記録とコンテキスト保存をまとめて実行する。「作業を保存して」「セッション終わり」「まとめて保存」といった依頼で使う。'
-allowed-tools: Read, Skill, Write, Edit, Glob, Bash(git:*), Bash(echo:*), Bash(mkdir:*), Bash(basename:*), Bash(date:*), Bash(pwd), Bash(chezmoi source-path), Bash(node ~/.claude/scripts/context-tools.js archive:*), Bash(python3 ~/.claude/scripts/linear-sync.py:*)
+allowed-tools: Read, Skill, Write, Edit, Glob, Bash(git:*), Bash(echo:*), Bash(mkdir:*), Bash(basename:*), Bash(date:*), Bash(pwd), Bash(chezmoi source-path), Bash(node ~/.claude/scripts/context-tools.js archive:*)
 ---
 
 # セッション保存
@@ -30,19 +30,7 @@ obsidian-log は Vault を主資源とする「Vault 連携専用」スキルで
 
 `Skill` ツールで **context-save** を起動する（無条件。連携の degradation は context-save が内部で行う）。
 
-### ステップ 3: Linear 同期（linear-sync）［参照キー: linear_sync］
-
-context-save が tasks.md を書き終えた後に、resolver の `linear_sync` が `on` なら次を 1 回だけ実行する（off・未設定なら skip）:
-
-```bash
-python3 ~/.claude/scripts/linear-sync.py --project-root <土台>
-```
-
-- 出力は 1 行（`Linear 同期: …`）。**終了ステータスに関係なく、結果をそのまま完了報告に載せて終わる**。失敗しても再試行・修正をしない（同期はおまけで、保存の成否に含めない。詳細はスクリプトのログ）
-- 1 行に `Linear 側で完了 N 件: …` が含まれていたら、完了報告でそのタスクを挙げ、tasks.md で `[x]` にするかユーザーに確かめる。自分の判断で tasks.md を書き換えない（tasks.md が正本。`[x]` にした行は次の保存で Done へ移り、Issue は完了のまま対応表から外れる）
-- 対応表・API キーが無い環境・プロジェクトでは `skip（…）` を返すだけ。設定方法・同期の規則はスクリプト冒頭の docstring が正本
-
-### ステップ 4: 完了報告
+### ステップ 3: 完了報告
 
 各サブスキルの結果をまとめ、skip があれば内訳も明示して報告する：
 
@@ -50,10 +38,8 @@ python3 ~/.claude/scripts/linear-sync.py --project-root <土台>
 セッションを保存しました:
 - 作業ログ: {ログファイル名}        ← skip した場合は「skip（Vault 未設定/未配置）」
 - コンテキスト: .claude/context.md / tasks.md / handoff.md（内訳は context-save の報告のとおり）
-- Linear: {linear-sync の 1 行}      ← skip した場合は「skip（linear_sync off）」
 ```
 
 ## 注意事項
 
 - ステップ 1（obsidian-log）が skip / 失敗しても、ステップ 2（context-save）以降は実行する
-- ステップ 3（Linear 同期）は context-save の後に置く（更新後の tasks.md を送るため）。失敗しても保存は完了扱い
