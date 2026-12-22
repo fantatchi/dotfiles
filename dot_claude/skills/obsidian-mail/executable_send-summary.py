@@ -17,8 +17,10 @@ Setup (per machine, one-time):
     Windows (keyring -> Windows Credential Manager):
         python -m keyring set obsidian-mail OBSIDIAN_SUMMARY_SMTP_USER
         python -m keyring set obsidian-mail OBSIDIAN_SUMMARY_SMTP_PASS
-    WSL/Linux (keyring backend unavailable by default):
-        Pass values via environment variable at invocation time. See override below.
+    WSL/Linux (no usable backend by default; install keyrings.alt and select it
+    in ~/.config/python_keyring/keyringrc.cfg. Stored unencrypted, see SKILL.md):
+        python3 -m keyring set obsidian-mail OBSIDIAN_SUMMARY_SMTP_USER
+        python3 -m keyring set obsidian-mail OBSIDIAN_SUMMARY_SMTP_PASS
 
 Override at runtime (テスト用; env が keyring より優先):
     OBSIDIAN_SUMMARY_SMTP_USER=... OBSIDIAN_SUMMARY_SMTP_PASS=... \\
@@ -52,7 +54,7 @@ import keyring.errors
 
 # Windows のデフォルト stdout/stderr エンコーディング (cp932 等) では
 # 日本語や非 ASCII 記号を含む JSON 結果を書き出せず UnicodeEncodeError になるため UTF-8 に固定する。
-# scheduled-task / claude.app routine 起動時に PYTHONIOENCODING が引き継がれないケースの保険。
+# 定期実行などで PYTHONIOENCODING が引き継がれないケースの保険。
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8")
@@ -76,8 +78,8 @@ def get_secret(name: str, required: bool = True) -> str:
 
     1. Environment variable (ad-hoc CLI override / testing)
     2. OS credential store via keyring
-       (Windows: WinCred / DPAPI per-user; WSL/Linux: only when a usable
-       backend is installed — default `fail.Keyring` returns None)
+       (Windows: WinCred / DPAPI per-user; WSL/Linux: needs a backend such as
+       keyrings.alt — the default `fail.Keyring` raises NoKeyringError)
 
     Returns "" for missing optional keys (caller decides default).
     Fails with setup instructions if `required` and both sources empty.
