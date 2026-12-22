@@ -1,6 +1,6 @@
 ---
 name: harness-audit
-description: '週次点検。CLAUDE.md 監査・memory の陳腐化・スキルの利用実績・判断メモ圧縮（自動適用）・許可の摩擦を 1 回で回す。`/harness-audit memo` で判断メモ圧縮だけを単独実行。手動 `/harness-audit` 専用（自動起動しない。週次の通知は claude-md-audit-reminder hook が出す）。'
+description: '週次点検。CLAUDE.md 監査（モデルが変わったときは指示文の見直しも）・memory の陳腐化・スキルの利用実績・判断メモ圧縮（自動適用）・許可の摩擦を 1 回で回す。`/harness-audit memo` で判断メモ圧縮だけを単独実行。手動 `/harness-audit` 専用（自動起動しない。週次の通知は claude-md-audit-reminder hook が出す）。'
 disable-model-invocation: true
 argument-hint: "[memo]"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, Skill
@@ -39,6 +39,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, Skill
 監査の基準は memory `feedback_claude-md-audit-cant-know`（モデルが知り得ないことだけ残す）。あわせて、暫定・環境依存なのに前提も確認日も無い規則と、確認日から 3 か月以上経った規則を拾い、今も正しいかを 1 行の問いとして出す（判定はユーザー。書き方は `~/.claude/skills/shared/durable-rules.md`、memory 側の同じ観点は `references/memory-staleness.md` の 4）。
 
 あわせて、前回の監査以降に `/insights` が記録したセッションごとの摩擦も材料にする。既存の規約と突き合わせ、手当てが無いものや再発したものだけを提案に足す（手順は `references/insights-friction.md`）。
+
+**モデルが変わったとき**: 今のモデルをまだ監査していなければ、`references/model-fit.md` を読んで、指示文がそのモデルに合っているかも見る。監査済みなら 1 行で済ませる。モデルごとの修正方針は公式の最新版を正とし、本スキルには書き写さない。
 
 ### Phase 2: memory の陳腐化
 
@@ -87,6 +89,7 @@ Phase 5: 許可の摩擦
 
 - `last_audit:` を `date +%s` の出力に
 - `last_audit_at:` を `date -Iseconds` の出力に
+- `audited_models:` は、Phase 1 でモデルの見直しを終えたときだけ、今のモデル ID を足す（`references/model-fit.md`「記録」）
 
 Windows（PowerShell）では `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()` と `Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz'` を使う。Vault が無ければ `date +%s > ~/.claude/state/claude-md-audit/last-audit.txt`（そのマシンでだけ有効）。これで claude-md-audit-reminder hook の週次通知が止まる。
 
