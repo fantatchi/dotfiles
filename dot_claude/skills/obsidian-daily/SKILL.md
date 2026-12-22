@@ -7,7 +7,7 @@ allowed-tools: Read, Bash(gh:*), Bash(date:*), Bash(python:*), Bash(python3:*), 
 
 # デイリーサマリーの生成
 
-**主資源と連携**: 主資源は Obsidian Vault（デイリーノートの書き出し先）。配線はすべて resolver `~/.claude/skills/shared/integrations.md` から解決する — `vault`（書き出し先、無ければ案内終了）/ `vault_dirs`（サブディレクトリ名）/ `gh_accounts`（集約対象 GitHub アカウント、空ならアクティブ 1 アカウントのみ）。GitHub 収集とサマリー組み立て自体は Vault があれば兄弟スキル無しで動く。**サマリーにタスクストアは使わない**（デイリーは「その日やったこと」の集約に専念する。プロジェクトの残タスクは各 `.claude/tasks.md` に、思いつきは捕捉箱にあり、表示は `/context-load` と SessionStart hook `gtd-digest-hook.js` が担当する）。例外として、捕捉箱の Done の剪定だけは 6-b 節で行う（ほぼ毎日動くスキルに載せるため。2026-12-15 に `/gtd-list` から移した）。
+**主資源と連携**: 主資源は Obsidian Vault（デイリーノートの書き出し先）。配線はすべて resolver `~/.claude/skills/shared/integrations.md` から解決する — `vault`（書き出し先、無ければ案内終了）/ `vault_dirs`（サブディレクトリ名）/ `gh_accounts`（集約対象 GitHub アカウント、空ならアクティブ 1 アカウントのみ）。GitHub 収集とサマリー組み立て自体は Vault があれば兄弟スキル無しで動く。**サマリーにタスクストアは使わない**（デイリーは「その日やったこと」の集約に専念する。プロジェクトの残タスクは各 `.claude/tasks.md` に、思いつきは捕捉箱にあり、表示は `/context-load` と SessionStart hook `gtd-digest-hook.js` が担当する）。例外として、捕捉箱の Done の剪定だけは 6-b 節で行う（ほぼ毎日動くスキルに載せるため）。
 
 ## 1. 対象日の決定
 
@@ -122,7 +122,7 @@ gh api 'search/issues?q=reviewed-by:<ACCOUNT>+type:pr+updated:<TARGET_DATE>T00:0
 ### エラー処理
 
 - API エラー（403 rate limit / 401 認証 / 422 等）: 該当アカウント・該当セクションのみスキップし、他は継続
-- スキップが発生した場合は 7 節の完了報告で **「N アカウント中 X 件取得失敗（理由）」を必ず明示**（旧版の「取得エラー」ノート表示の代替。write-daily.py 側にはエラー表示機構がないため、報告で可視化する）
+- スキップが発生した場合は 7 節の完了報告で **「N アカウント中 X 件取得失敗（理由）」を必ず明示**（write-daily.py 側にはエラー表示機構がないため、報告で可視化する）
 - 全アカウント・全セクションが 0 件: 空配列 `[]` のまま JSON に詰める（write-daily.py が「なし」と表示）
 
 ## 4. 作業ログ の収集

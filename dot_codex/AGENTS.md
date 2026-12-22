@@ -119,7 +119,7 @@ Claude Code、Codex、Obsidian は次のファイルを共有正本として扱�
 
 - `{project-root}/.claude/context.md`: プロジェクトの作業状態。
 - `{project-root}/.claude/progress.md`: チェックボックス形式の進捗マップ。存在する場合のみ使う。
-- `{project-root}/.claude/tasks.md`: プロジェクトの作業キュー（`## Next` / `## Someday` / `## Done`）。`context-save` が書き、`context-load` が表示する。
+- `{project-root}/.claude/tasks.md`: プロジェクトの作業キュー（`## Next` / `## Waiting` / `## Someday` / `## Done`）。`context-save` が書き、`context-load` が表示する。
 - `{project-root}/.claude/handoff.md`: Claude と Codex の間の引き継ぎメモ。`context-save` が毎回上書きする。
 - `~/ObsidianVault/00_meta/tasks.md`: 思いつきの捕捉箱（Claude 側の SessionStart hook と `obsidian-daily` が扱う）。どのプロジェクトの話か決まっていないものだけを置き、プロジェクト固有のタスクは置かない。
 
@@ -137,6 +137,6 @@ Claude Code、Codex、Obsidian は次のファイルを共有正本として扱�
 - `~/.claude/skills/shared/multi-writer.md`
 - `~/.claude/skills/shared/tasks-format.md`
 
-tasks.md を編集する場合は、セクション見出しの重複（捕捉箱は 5 つ、作業キューは 3 つ）、既存の類似タスク、タイトルの文字数上限（値は tasks-format.md）を事前確認し、編集後に各見出しが 1 回ずつ存在することと対象行を検証する。
+tasks.md を編集する場合は、セクション見出しの重複（捕捉箱は 5 つ、作業キューは 4 つ）、既存の類似タスク、タイトルの文字数上限（値は tasks-format.md）を事前確認し、編集後に各見出しが 1 回ずつ存在することと対象行を検証する。
 
 `~/.codex/hooks.json` の hook（スクリプトは `~/.claude/scripts/` を Claude Code と共有）が、起動時と compact 後に作業状態を注入し、`git commit` / `gh pr create` の直後と長時間の未保存時に `context-save` を促す。促されたら従う。hook の促しが無くても、ユーザーに結果を報告する前に、作業した場所で `context-save` を呼ぶ。hooks.json を変えたら `/hooks` で再 trust が要る。

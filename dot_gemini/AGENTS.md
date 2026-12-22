@@ -89,9 +89,9 @@ GO をもらってから進める。
 
 - `{project-root}/.claude/context.md`: プロジェクトの作業状態。
 - `{project-root}/.claude/progress.md`: チェックボックス形式の進捗マップ（存在する場合）。
-- `{project-root}/.claude/tasks.md`: プロジェクトの作業キュー（`## Next` / `## Someday` / `## Done`）。`context-save` が書き、`context-load` が表示する。
+- `{project-root}/.claude/tasks.md`: プロジェクトの作業キュー（`## Next` / `## Waiting` / `## Someday` / `## Done`）。`context-save` が書き、`context-load` が表示する。
 - `{project-root}/.claude/handoff.md`: エージェント間の行き詰まり・引き継ぎメモ。`context-save` が毎回上書きし、`from` で書き手を識別する。
-- `~/ObsidianVault/00_meta/tasks.md`: 思いつきの捕捉箱（`gtd-*` 専用）。プロジェクト固有のタスクは置かない。
+- `~/ObsidianVault/00_meta/tasks.md`: 思いつきの捕捉箱（Claude 側の SessionStart hook と `obsidian-daily` が扱う）。プロジェクト固有のタスクは置かない。
 
 `.claude/` はディレクトリ名にすぎず特定エージェント専用ではない。すべてのエージェントが対等な writer として、書込み時は次を遵守する:
 1. 未知の frontmatter、見出し、フィールド、本文を保持する。
@@ -106,4 +106,4 @@ GO をもらってから進める。
 - `~/.claude/skills/shared/multi-writer.md`
 - `~/.claude/skills/shared/tasks-format.md`
 
-tasks.md を編集する場合は、セクション見出しの重複（捕捉箱は 5 つ、作業キューは 3 つ）、既存の類似タスク、タイトル 150 文字上限を事前確認し、編集後に各見出しが 1 回ずつ存在することと対象行を検証する。
+tasks.md を編集する場合は、セクション見出しの重複（捕捉箱は 5 つ、作業キューは 4 つ）、既存の類似タスク、タイトル 150 文字上限を事前確認し、編集後に各見出しが 1 回ずつ存在することと対象行を検証する。
