@@ -60,6 +60,7 @@
       "Bash(git push * --delete *)",
       "Bash(git push -d *)",
       "Bash(git push * -d *)",
+      "Bash(gh pr merge *)",
       "Bash(gh repo delete *)",
       "Bash(gh repo archive *)",
       "Bash(gh repo edit *--visibility*)",
