@@ -34,40 +34,34 @@ accounts=( 解決した各アカウント名 )
 ```
 
 - **literal 流出ガード（MUST・無人 routine 対策）**: `accounts` を `gh api` に渡す前に、各要素が**実在アカウント名**であること（`<...>` のようなプレースホルダ文字列・空要素を含まないこと）と、`gh_accounts` に値があるのに配列が 1 件へ畳まれていないことを確認する。プレースホルダのまま叩くと全クエリが 0 件で**静かに失敗**する
-- `gh_accounts` が **空 / 未設定** の場合は、現在アクティブな `gh` アカウント 1 つだけを対象にする（`gh auth status` の active user）。この場合「## アカウント切替」は不要。複数アカウント集約は composable な拡張で、単独環境では 1 アカウントで完結する
+- `gh_accounts` が **空 / 未設定** の場合は、現在アクティブな `gh` アカウント 1 つだけを対象にする（`gh auth status` の active user）。この場合「アカウントごとの token」の手順は不要。複数アカウント集約は composable な拡張で、単独環境では 1 アカウントで完結する
 - 値がある場合はその配列をそのまま使い、各要素を `${acc}` として以下のクエリに展開する
 
 各アカウントについて以下 4 クエリを **逐次実行**（search 専用の rate limit 枠 30 req/min を一気に使い切らないため）し、結果を 1 つの JSON に統合する。クエリの `<ACCOUNT>` は `${acc}`、`<TARGET_DATE>` は 1 節の日付に置換する。
 
-### アカウント切替（致命的、必須）
+### アカウントごとの token（致命的、必須）
 
 `gh api` は **アクティブな `gh` user の token** で API を叩く。`fantatchi` token で `q=author:kentem-at-kato` を叩いても、**kentem-at-kato のみが visibility を持つ private repo の commit/PR は 0 件で返る**（search index は ACL で post-filter される）。
 
-各アカウントのクエリを叩く前に **アクティブアカウントを切り替える**:
+そこで、クエリごとに `GH_TOKEN` でそのアカウントの token を渡す。`gh auth switch` は使わない（途中で止まると別アカウントがアクティブのまま残り、その後の push や PR 作成が意図しないアカウントで行われる）:
 
 ```bash
-orig=$(gh api user --jq .login 2>/dev/null)   # 終わったら元のアカウントへ戻すために控える
-if [ -z "$orig" ]; then
-  # 戻し先が分からないまま切り替えると、別アカウントがアクティブのまま残る。切り替えずに今のアカウントだけで取る
-  echo "WARN: 元の gh アカウントを特定できないため、アカウント切替をせず現在のアカウントだけで取得する" >&2
-  accounts=()
-fi
 for acc in "${accounts[@]}"; do
-  gh auth switch -u "$acc" >/dev/null 2>&1 || {
-    echo "WARN: auth switch failed for $acc, skipping" >&2
-    continue
-  }
-  # 3a〜3d を $acc + $TARGET_DATE で実行（後述）
+  (
+    GH_TOKEN=$(gh auth token -u "$acc" 2>/dev/null)
+    if [ -z "$GH_TOKEN" ]; then
+      echo "WARN: $acc の token を取得できないためスキップ" >&2
+      exit
+    fi
+    export GH_TOKEN
+    # 3a〜3d を $acc + $TARGET_DATE で実行（後述）
+  )
 done
-# orig が空のとき（上の分岐）は、現在のアカウントで 3a〜3d を 1 回だけ実行する
-if [ -n "$orig" ]; then
-  gh auth switch -u "$orig" >/dev/null 2>&1 || echo "WARN: 元のアカウント（$orig）へ戻せなかった" >&2
-fi
 ```
 
-ループの後で**必ず元のアカウントへ戻す**。戻さないと、最後に処理したアカウントがアクティブのまま残り、その後の push や PR 作成が意図しないアカウントで行われる。元のアカウントを特定できないときは、そもそも切り替えない。上の 2 種類の WARN は、7 節の完了報告で必ずそのまま報告する。
-
-切替に失敗（未認証 / token 失効）したアカウントは **スキップ**し、7 節の完了報告で **必ず明示** する。
+- 3a〜3d はこの括弧（サブシェル）の中で実行する。別の Bash 呼び出しに分けると `GH_TOKEN` は引き継がれない。分けるときは、その呼び出しの中で取り直す
+- **token の値を表示しない**（`gh auth token` を単独で実行しない・`echo` しない）
+- WARN が出た（未認証 / token 失効）アカウントは **スキップ**し、7 節の完了報告で **必ず明示** する
 
 ### クエリの罠（必須・いずれも過去に踏んだもの）
 
@@ -241,7 +235,7 @@ Microsoft Store のスタブランチャー (`AppData\Local\Microsoft\WindowsApp
 
 - 書き込んだファイルのパス
 - **write-daily.py が `WARN: 作業ログ …` を出した場合は必ずそのまま報告する**。別 PC からの同期待ちか 4 節の収集漏れで、日報に載らないログがある。ノートのサマリー末尾にも `> ⚠️ 未集約の作業ログ` の 1 行が残るので、4 節を見直して再実行すれば消える
-- **3 節の gh アカウントの WARN**（元のアカウントを特定できない／戻せなかった）も必ず報告する
+- **3 節の gh アカウントの WARN**（token を取得できずスキップした）も必ず報告する
 - サマリーの概要: コミット数（× 何 repo）、PR 数（作成 / マージ / レビュー の breakdown）、ログ数
 - **アカウント別の取得件数**: 例 `fantatchi: commits 5 / PR 1` / `kentem-at-kato: commits 12 / PR 3`
 - **捕捉箱の剪定**（6-b 節）: `pruned` が 1 件以上なら `捕捉箱の Done から N 件を剪定し、Daily Note へ転記`。`warnings` と `skipped_dates` があれば、そのまま報告する。どれも空なら書かない

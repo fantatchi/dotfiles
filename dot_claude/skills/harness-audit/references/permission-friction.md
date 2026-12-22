@@ -24,4 +24,9 @@
 
 ## 適用
 
-選ばれたものだけを、該当するファイルの `permissions.allow` に追記する（既存の項目は消さない・並べ替えない）。`settings.json` に書いたら `chezmoi re-add ~/.claude/settings.json` で反映する。re-add の前に `chezmoi diff` を読み、auto mode が書いた業務プロファイル（内部ホスト名など）が混ざっていないか確かめる（memory `reference_automode-writes-work-profile`）。
+選ばれたものだけを足す（既存の項目は消さない・並べ替えない）。`permissions.allow` への追加は Claude 自身の権限を広げるので、live のファイルは Claude が編集せず、反映はユーザーが行う（2026-12-22 ユーザー判断。memory `feedback_classifier-separate-layer`）。
+
+- `settings.json` → chezmoi source の `dot_claude/settings.json` に書いて commit し、ユーザーに `chezmoi apply ~/.claude/settings.json` を頼む。apply の前に `chezmoi re-add` しない（source に書いた追加が live の内容で消える）
+- `settings.local.json`（chezmoi 管理外）→ 足す行を示し、ユーザーに書き足してもらう
+
+source を編集する前に `chezmoi diff ~/.claude/settings.json` を読み、auto mode が書いた業務プロファイル（内部ホスト名など）が混ざっていないか確かめる（memory `reference_automode-writes-work-profile`）。
