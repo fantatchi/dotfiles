@@ -22,6 +22,7 @@ worktree（`.claude/worktrees/<name>/`）は作業が終われば消す。`show-
 ## 注意
 
 - **コードを読む・git を打つ場所は今の作業場所（`show-toplevel` / CWD）のまま**。土台にするのは `.claude/` の正本の置き場所だけ。git の変化（保存後のコミットの有無など）も、今の作業場所で調べる
+- **例外: dotfiles（chezmoi の source `~/.local/share/chezmoi`）の作業記録は、ホーム側の `~/.claude/` に集約する**（2026-12-22 ユーザー判断。スキル・hook の修正は `~/` で作業するため）。コミット直後の通知（`scripts/context-save-hooks.js`）もホーム側を指す。ホーム側に context.md が無い PC では従来どおりリポジトリ側
 - 重要ファイルなどのパスは、土台からの相対で書く（worktree の中のファイルは `.claude/worktrees/<name>/...`）
 - Windows の git で作った worktree を WSL から見ると、パスが `C:/...` になる。存在しなければ `wslpath -u` で変換する
 

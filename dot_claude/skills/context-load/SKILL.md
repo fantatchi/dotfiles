@@ -42,13 +42,14 @@ allowed-tools: Read, Glob, Grep, Bash(git:*), Bash(gh pr view:*), Bash(echo:*), 
 
 ### 4. 作業キューの読み込み
 
-resolver の `project_task_store`（既定 `<project-root>/.claude/tasks.md`）を読み、`## Next` / `## Someday` のタスクを抽出する。これは `context-save` が前回セッションで保存した「次にやること」で、セッション開始時に即座に見えるようにするのが目的。
+resolver の `project_task_store`（既定 `<project-root>/.claude/tasks.md`）を読み、`## Next` / `## Waiting` / `## Someday` のタスクを抽出する。これは `context-save` が前回セッションで保存した「次にやること」で、セッション開始時に即座に見えるようにするのが目的。
 
 - `project_task_store` が空 / ファイルが存在しない場合はスキップする（スキップした旨も出さない）
+- `## Waiting`（返事・投稿待ち）は 3 件まで出し、超えたら「ほか N 件」と添える。見出しが無ければ何も言わない
 - `## Someday`（条件待ち・保留）のタスクには 💤 マーカーを付けて Next と区別する
 - ファイルはあるが Next / Someday が 0 件で handoff の次の一手も無い場合は「次にやること: なし」と表示する
 - **Next は上位 3 件まで出し、超える分は総件数だけ出す**（`（ほか N 件）`）。Someday は条件待ちのものだけ「待ち・未解決」に出す。tasks-format.md の件数目安を超える場合は、末尾の警告に `⚠️ Next が N 件あります。タスクでない行が混ざっていないか棚卸しを検討してください` を 1 行添える
-- `## Next` / `## Someday` で `@added:` が tasks-format.md「登録日と期間」の期間より前の行を数え、0 件でなければ同節の文言で 1 行添える（Someday の分も含む）
+- `## Next` / `## Waiting` / `## Someday` で `@added:` が tasks-format.md「登録日と期間」の期間より前の行を数え、0 件でなければ同節の文言で 1 行添える（Someday の分も含む）
 - フォーマット規約は `~/.claude/skills/shared/tasks-format.md`（context-save と同じ SSOT）
 
 ### 5. 引き継ぎメモの読み込み（handoff.md）
@@ -78,7 +79,7 @@ resolver の `project_task_store`（既定 `<project-root>/.claude/tasks.md`）�
 **次にやること**: （1〜2 行。tasks.md の Next と handoff の「次の一手」をまとめる）
 
 **待ち・未解決**
-- （handoff の未解決・Someday の条件待ち。1 行ずつ、3 件まで、超えたら「ほか N 件」）
+- （tasks.md の Waiting・handoff の未解決・Someday の条件待ち。1 行ずつ、3 件まで、超えたら「ほか N 件」）
 
 **PR**: #番号 状態（実査 / 保存時点の記述）
 **変化**: なし / （保存後のコミット・ブランチ差・未コミット・リモート先行を 1 行で）
