@@ -139,3 +139,14 @@ test('compact では再注入の見出しを出す', t => {
   ws.write('context.md', context());
   assert.match(ws.inject('compact'), /^## compact 後の再注入/);
 });
+
+test('handoff の未解決が 3 件以上なら残りの件数を、Waiting は件数と先頭 3 件を出す', t => {
+  const ws = workspace(t);
+  ws.write('context.md', context());
+  ws.write('handoff.md', claudeHandoff.replace('- ps1 の確認が未了', '- 一\n- 二\n- 三\n- 四'));
+  ws.write('tasks.md', '## Next\n\n## Waiting\n- [ ] 待1\n- [ ] 待2\n- [ ] 待3\n- [ ] 待4\n- [x] 済\n\n## Someday\n');
+  const out = ws.inject();
+  assert.match(out, /- 未解決:\n {2}- 一\n {2}- 二\n {2}（ほか 2 件）/);
+  assert.match(out, /### 返事待ち（tasks.md の Waiting、4 件）\n- \[ \] 待1\n- \[ \] 待2\n- \[ \] 待3\n/);
+  assert.doesNotMatch(out, /待4|済/);
+});

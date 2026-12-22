@@ -199,3 +199,34 @@ test('互換入口でも UTF-8 の stdin / stdout を保持する', t => {
   assert.match(message, /PR 作成/);
   assert.match(message, /日本語 repo/);
 });
+
+test('先頭の ~ と $HOME を展開し、ファイルへのリダイレクトは読み飛ばす', () => {
+  const at = command => hooks.events(command, '/repo', 'linux', '/home/u').map(e => e.cwd);
+  assert.deepEqual(at('git -C ~/x commit -m a'), ['/home/u/x']);
+  assert.deepEqual(at('git -C "$HOME/x" commit -m a'), ['/home/u/x']);
+  assert.deepEqual(at('cd ${HOME}/x && git commit -m a'), ['/home/u/x']);
+  for (const prefix of ['npm test > /dev/null 2>&1 &&', 'npm test 2>err.log;', 'npm test &> "a b.log" &&', 'sort < in.txt >> out.txt;']) {
+    assert.deepEqual(at(`${prefix} git commit -m a`), ['/repo'], prefix);
+  }
+  for (const command of ['git -C "$HOMEX" commit', "git -C '~/x' status", 'echo a~/ git commit', 'echo > "$(git commit)"',
+    'cat <<EOF\ngit commit\nEOF', 'diff <(git commit) x', 'echo hi > git commit']) {
+    assert.deepEqual(at(command), [], command);
+  }
+});
+
+test('chezmoi リポジトリのコミットはホーム側への保存を促し、ホームに context.md が無ければリポジトリ側にする', t => {
+  const f = fixture(t);
+  const source = path.join(f.home, '.local/share/chezmoi');
+  fs.mkdirSync(path.dirname(source), { recursive: true });
+  fs.renameSync(f.repo, source);
+  f.git = args => execFileSync('git', ['-C', source, ...args], { env: f.env, encoding: 'utf8' });
+  f.git(['commit', '--allow-empty', '-qm', 'recent']);
+  const input = { tool_input: { command: 'git -C ~/.local/share/chezmoi commit -m recent' } };
+  const run = () => hooks.gitTrigger(input, { cwd: f.dir, home: f.home });
+  assert.match(run(), /対象リポジトリ/);
+  fs.writeFileSync(path.join(f.home, '.claude/context.md'), `---\nupdated: ${new Date(f.saved).toISOString()}\n---\n`);
+  assert.match(run(), /ホーム側に集約/);
+  assert.ok(run().includes(JSON.stringify(JSON.stringify(f.home)).slice(1, -1)));
+  fs.writeFileSync(path.join(f.home, '.claude/context.md'), `---\nupdated: ${new Date().toISOString()}\n---\n`);
+  assert.equal(run(), ''); // ホーム側を保存した直後は抑制する
+});

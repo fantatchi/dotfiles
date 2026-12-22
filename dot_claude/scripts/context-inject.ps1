@@ -124,14 +124,14 @@ if (Test-Path -LiteralPath $handoffFile) {
     $hFrom = Get-Frontmatter $handoffFile 'from'
     $hAt = Get-Frontmatter $handoffFile 'at'
     $hTopic = Get-Frontmatter $handoffFile 'topic'
-    # 見出しに「未解決」「未確認」「詰ま」を含むセクションの、なし 以外の先頭 2 行（見出し名は書き手で揺れる）
+    # 見出しに「未解決」「未確認」「詰ま」を含むセクションの、なし 以外の先頭 2 行と、残りの件数（見出し名は書き手で揺れる）
     $open = New-Object System.Collections.Generic.List[string]
     $on = $false
+    $more = 0
     foreach ($l in (Get-Content -LiteralPath $handoffFile -Encoding UTF8)) {
         if ($l -match '^## ') { $on = ($l -match '未解決|未確認|詰ま'); continue }
         if ($on -and $l.Trim() -and $l -notmatch '^-\s*なし\s*$') {
-            $open.Add($l)
-            if ($open.Count -ge 2) { break }
+            if ($open.Count -lt 2) { $open.Add($l) } elseif ($l.StartsWith('- ')) { $more++ }
         }
     }
     $shown = { param($v) if ($v) { $v } else { '不明' } }
@@ -140,6 +140,7 @@ if (Test-Path -LiteralPath $handoffFile) {
     if ($open.Count -gt 0) {
         [void]$sb.AppendLine('- 未解決:')
         foreach ($l in $open) { [void]$sb.AppendLine("  $l") }
+        if ($more -gt 0) { [void]$sb.AppendLine("  （ほか $more 件）") }
     } else {
         [void]$sb.AppendLine('- 未解決: なし')
     }
@@ -149,6 +150,11 @@ if (Test-Path -LiteralPath $handoffFile) {
 if (Test-Path -LiteralPath $tasksFile) {
     $next = Get-Excerpt $tasksFile 'Next' $nextChars
     if ($next) { [void]$sb.AppendLine("`n### 次にやること（tasks.md の Next）`n$next") }
+    # 返事・投稿待ち。先頭 3 件と総件数だけ出す
+    $waiting = @((Get-Section $tasksFile 'Waiting') -split "`n" | Where-Object { $_ -match '^- \[ \]' })
+    if ($waiting.Count -gt 0) {
+        [void]$sb.AppendLine("`n### 返事待ち（tasks.md の Waiting、$($waiting.Count) 件）`n$(($waiting | Select-Object -First 3) -join "`n")")
+    }
 }
 $wip = Get-Excerpt $contextFile '進行中の作業' $wipChars
 if ($wip) { [void]$sb.AppendLine("`n### 進行中の作業`n$wip") }

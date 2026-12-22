@@ -60,8 +60,8 @@ test('未消化の「残:」がある entry は退避し、context.md に残だ�
   assert.equal(r.moved, 2);
   assert.equal(r.stubbed, 2);
   const ctx = p.read(p.ctx);
-  assert.match(ctx, /^- 2026-11-29（退避済み）: 残: 実画面は未確認$/m);
-  assert.match(ctx, new RegExp('^- 2026-11-28（退避済み）: 残: ' + 'あ'.repeat(150) + '…$', 'm'));
+  assert.match(ctx, /^- 2026-11-29（退避済み）: 公開した ／残: 実画面は未確認$/m);
+  assert.match(ctx, new RegExp('^- 2026-11-28（退避済み）: 本文 ／残: ' + 'あ'.repeat(150) + '…$', 'm'));
   assert.match(p.read(p.arc), /公開した。残: 実画面は未確認（詳細: log.md）/);
   // 置いた 1 行は、日付が古くなっても次回以降に動かさない
   const again = spawnSync('node', [script, 'archive', path.dirname(path.dirname(p.ctx)), '--today', '2027-03-01'], { encoding: 'utf8' });
@@ -76,7 +76,9 @@ test('完了マークが無くても 30 日を超えた entry は退避する', 
   assert.equal(r.moved, 2);
   const ctx = p.read(p.ctx);
   assert.match(ctx, /30 日ちょうど/);
-  assert.doesNotMatch(ctx, /31 日前|古い未完了/);
+  assert.match(ctx, /^- 2026-11-02（退避済み）: 31 日前 ／残: 未完了のまま退避（原文は context-archive.md）$/m);
+  assert.match(ctx, /^- 2026-10-01（退避済み）: 古い未完了 ／残: 未完了のまま退避/m);
+  assert.equal(r.stubbed, 2);
 });
 
 test('新しい順に 3 件は完了でも残す', t => {
@@ -167,7 +169,7 @@ test('「残: 特になし」などは退避済みの 1 行を作らず、1 行�
   const r = p.run();
   assert.equal(r.moved, 3);
   assert.equal(r.stubbed, 1);
-  assert.match(p.read(p.ctx), /^- 2026-11-18（退避済み）: 残: 実機確認$/m);
+  assert.match(p.read(p.ctx), /^- 2026-11-18（退避済み）: c ／残: 実機確認$/m);
 });
 
 test('残す entry の中の連続した空行は畳まない', t => {
@@ -208,4 +210,41 @@ test('excerpt は 1 件しかない entry を切ったときも全文の場所�
 
 test('excerpt はセクションが無ければ何も出さない', t => {
   assert.equal(excerpt(t, '## 別\n- x\n', '判断メモ', 100), '');
+});
+
+test('「残: なし」の後ろに文が続いても残なしとし、未消化をうかがわせる語があれば残す', t => {
+  const p = project(t, [...fresh,
+    '- 2026-11-20（完了）: a 残: なし。作業ログ: x.md', '- 2026-11-19（完了）: b 残: なし（打ち切りは PR #72）',
+    '- 2026-11-18（記事の公開、完了）: c 残: なし。ただし実機は未確認', '- 2026-10-01: 古い。残: なし']);
+  const r = p.run();
+  assert.equal(r.moved, 4);
+  assert.equal(r.stubbed, 1);
+  assert.match(p.read(p.ctx), /^- 2026-11-18（退避済み）: 記事の公開 ／残: なし。ただし実機は未確認$/m);
+});
+
+test('excerpt は進行中の作業で未完了を先に出し、入らない entry は飛ばす', t => {
+  const out = excerpt(t, '## 進行中の作業\n- 2026-12-03（完了）: 終\n- 2026-12-02: 残り\n- 2026-12-01: ' + 'あ'.repeat(60) + '\n- 2026-11-30: 短い\n', '進行中の作業', 60);
+  assert.equal(out, '- 2026-12-02: 残り\n- 2026-11-30: 短い\n- 2026-12-03（完了）: 終\n（ほか 1 件。全文は .claude/context.md）\n');
+});
+
+test('excerpt は長い entry を縮めても「残:」を落とさない', t => {
+  const out = excerpt(t, '## 進行中の作業\n- 2026-12-02: ' + 'あ'.repeat(900) + '。残: 実機確認\n- 2026-12-01: 次\n', '進行中の作業', 2000);
+  const [first, second] = out.split('\n');
+  assert.equal([...first].length, 500);
+  assert.match(first, /… 残: 実機確認$/);
+  assert.equal(second, '- 2026-12-01: 次');
+});
+
+test('excerpt は判断メモを日付の新しい順に出し、日付なしは後ろ、見出しの日付は下の項目に効く', t => {
+  const out = excerpt(t, '## 判断メモ\n- 日付なし\n- 古い（2026-01-01）\n### 群（2026-06-01）\n- 子\n- **新しい**（2026-12-15）: 2020-01-01 の話\n', '判断メモ', 1000);
+  assert.equal(out, '- **新しい**（2026-12-15）: 2020-01-01 の話\n### 群（2026-06-01）\n- 子\n- 古い（2026-01-01）\n- 日付なし\n');
+});
+
+test('excerpt は Next の並びを変えない', t => {
+  assert.equal(excerpt(t, '## Next\n- [ ] b @added:2026-01-01\n- [ ] a @added:2026-12-01\n', 'Next', 100), '- [ ] b @added:2026-01-01\n- [ ] a @added:2026-12-01\n');
+});
+
+test('excerpt は「残: なし」の entry を完了と同じく後ろに回す', t => {
+  const out = excerpt(t, '## 進行中の作業\n- 2026-12-02（退避済み）: 残: なし。x\n- 2026-12-01: 続き\n', '進行中の作業', 100);
+  assert.equal(out, '- 2026-12-01: 続き\n- 2026-12-02（退避済み）: 残: なし。x\n');
 });

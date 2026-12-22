@@ -120,10 +120,11 @@ OUT=$(
         H_FROM=$(frontmatter "$HANDOFF_FILE" from)
         H_AT=$(frontmatter "$HANDOFF_FILE" at)
         H_TOPIC=$(frontmatter "$HANDOFF_FILE" topic)
-        # 見出しに「未解決」「未確認」「詰ま」を含むセクションの、なし 以外の先頭 2 行（見出し名は書き手で揺れる）
+        # 見出しに「未解決」「未確認」「詰ま」を含むセクションの、なし 以外の先頭 2 行と、残りの件数（見出し名は書き手で揺れる）
         H_OPEN=$(clean "$HANDOFF_FILE" | awk '
             /^## / { on = ($0 ~ /未解決|未確認|詰ま/); next }
-            on && NF && $0 !~ /^-[[:space:]]*なし[[:space:]]*$/ { print; if (++n >= 2) exit }
+            on && NF && $0 !~ /^-[[:space:]]*なし[[:space:]]*$/ { if (++n <= 2) print; else if (/^- /) more++ }
+            END { if (more) print "（ほか " more " 件）" }
         ')
         printf '\n### 引き継ぎメモ（handoff.md）\n'
         echo "- 書き手: ${H_FROM:-不明}（${H_AT:-不明}）／topic: ${H_TOPIC:-不明}"
@@ -139,6 +140,10 @@ OUT=$(
     if [ -f "$TASKS_FILE" ]; then
         NEXT=$(excerpt "$TASKS_FILE" "Next" "$NEXT_CHARS")
         [ -n "$NEXT" ] && printf '\n### 次にやること（tasks.md の Next）\n%s\n' "$NEXT"
+        # 返事・投稿待ち。先頭 3 件と総件数だけ出す
+        WAITING=$(section "$TASKS_FILE" "Waiting" | grep -E '^- \[ \]')
+        [ -n "$WAITING" ] && printf '\n### 返事待ち（tasks.md の Waiting、%s 件）\n%s\n' \
+            "$(printf '%s\n' "$WAITING" | wc -l | tr -d ' ')" "$(printf '%s\n' "$WAITING" | head -n 3)"
     fi
 
     WIP=$(excerpt "$CONTEXT_FILE" "進行中の作業" "$WIP_CHARS")

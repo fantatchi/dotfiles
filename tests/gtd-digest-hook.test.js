@@ -107,7 +107,7 @@ test('移した件数を知らせ、残りが無ければ「残っています�
 
 test('Done の完了日が 30 日より前の行を剪定の候補として数える', () => {
   const src = store.replace('- [x] 2026-11-05 済み', '- [x] 2026-11-05 済み\n- [x] 2026-10-06 ちょうど 31 日前\n- [x] 2026-10-07 ちょうど 30 日前');
-  assert.match(digest(src, now), /🧹 Done に 30 日を超えた完了が 1 件あります（\/gtd-list で剪定）/);
+  assert.match(digest(src, now), /🧹 Done に 30 日を超えた完了が 1 件あります（日報の作成時に剪定されます）/);
   assert.doesNotMatch(digest(store, now), /🧹/);
 });
 

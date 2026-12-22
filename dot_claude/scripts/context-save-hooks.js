@@ -15,7 +15,11 @@ const RESUME_DETECT_MIN = 60;
 // 小さな共通部分だけを解析する。引用内の区切りは文字列として保持する。
 // 展開・リダイレクト・複合構文に出会ったら、その先の本文をコマンド扱いしない。
 // 既に読めた `git commit -m $(...)` 等のコマンド先頭は利用できる。
-function commands(command, platform = process.platform) {
+// 先頭の `~` と `$HOME` だけは home に展開し、ファイルへのリダイレクトは読み飛ばす（2026-12-22。
+// `git -C ~/... commit` と `検証 > log && git commit` を取りこぼしていたため）。ほかの変数は評価しない。
+const HOME_VAR = /^\$(?:HOME(?![A-Za-z0-9_])|\{HOME\})/;
+const REDIRECT = /^(?:&>>?|>>?\|?|<(?![<(&]))(?:&(?:\d+|-)|[ \t]*(?:"[^"`$\\]*"|'[^']*'|[^\s;&|<>(){}`"'$\\]+))/;
+function commands(command, platform = process.platform, home = os.homedir()) {
   const result = [];
   let words = [], value = '', started = false, literal = true, quote = '';
   const word = () => {
@@ -35,6 +39,20 @@ function commands(command, platform = process.platform) {
         else quote = '';
       } else value += c;
       continue;
+    }
+    const homeVar = c === '$' && command.slice(i).match(HOME_VAR);
+    if (homeVar) { value += home; started = true; i += homeVar[0].length - 1; continue; }
+    if (c === '~' && !quote && !started && (next === undefined || /[\s/;&|]/.test(next))) {
+      value += home; started = true; continue;
+    }
+    if (!quote && (c === '>' || c === '<' || (c === '&' && next === '>'))) {
+      const redirect = command.slice(i).match(REDIRECT);
+      if (redirect) {
+        if (/^\d+$/.test(value)) { value = ''; started = false; } // `2>` の番号は引数ではない
+        word();
+        i += redirect[0].length - 1;
+        continue;
+      }
     }
     if ((c === '$' && next === '(') || (c === '`' && platform !== 'win32') ||
         // Windows では Bash / PowerShell の両方が使われる。意味が異なる escape は解析を打ち切る。
@@ -73,10 +91,10 @@ function commands(command, platform = process.platform) {
   return result;
 }
 
-function events(command, cwd, platform = process.platform) {
+function events(command, cwd, platform = process.platform, home = os.homedir()) {
   const paths = platform === 'win32' ? path.win32 : path.posix;
   const result = [];
-  for (const { words, separator } of commands(command, platform)) {
+  for (const { words, separator } of commands(command, platform, home)) {
     const args = words.map(w => w.value);
     if (!words[0].literal) continue;
     if (args[0] === 'cd' || (platform === 'win32' && args[0] === 'Set-Location')) {
@@ -124,6 +142,16 @@ function hubRoot(cwd) {
   return main && fs.existsSync(main) ? main : top;
 }
 
+// dotfiles（chezmoi の source）の作業記録はホーム側の ~/.claude/context.md に集約する（2026-12-22 ユーザー判断）。
+// ホーム側に context.md が無い PC では、従来どおりリポジトリ側を返す。
+function saveRoot(root, home) {
+  try {
+    const source = fs.realpathSync(path.join(home, '.local', 'share', 'chezmoi'));
+    if (fs.realpathSync(root) === source && fs.existsSync(path.join(home, '.claude', 'context.md'))) return home;
+  } catch (_) { /* chezmoi が無い PC */ }
+  return root;
+}
+
 function readUpdated(root) {
   const content = fs.readFileSync(path.join(root, '.claude', 'context.md'), 'utf8');
   const frontmatter = content.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
@@ -131,13 +159,14 @@ function readUpdated(root) {
   return value ? Date.parse(value.replace(/^(['"])(.*)\1$/, '$2')) : NaN;
 }
 
-function gitTrigger(input, { cwd = process.cwd(), now = Date.now() } = {}) {
+function gitTrigger(input, { cwd = process.cwd(), home = os.homedir(), now = Date.now() } = {}) {
   const command = input.tool_input?.command;
   if (typeof command !== 'string') return '';
   const notifications = new Map();
-  for (const event of events(command, cwd)) {
-    const root = hubRoot(event.cwd);
-    if (!root) continue;
+  for (const event of events(command, cwd, process.platform, home)) {
+    const repo = hubRoot(event.cwd);
+    if (!repo) continue;
+    const root = saveRoot(repo, home);
     let updated;
     try { updated = readUpdated(root); } catch (_) { continue; }
     if (Number.isFinite(updated) && now - updated < DEBOUNCE_MIN * 60000) continue;
@@ -147,7 +176,9 @@ function gitTrigger(input, { cwd = process.cwd(), now = Date.now() } = {}) {
       if (!epoch || age < 0 || age > COMMIT_FRESH_SEC) continue;
     }
     // HEAD 時刻による推定を維持。コマンド全体の出力だけでは個別の成否は断定できない。
-    notifications.set(root, `${event.kind}の操作後です。対象リポジトリ: ${JSON.stringify(root)}。ユーザーへの報告の前に、このリポジトリを対象として context-save スキルを実行し、最新状態を .claude/context.md に保存してください。`);
+    const target = root === repo ? `対象リポジトリ: ${JSON.stringify(root)}` :
+      `対象: ${JSON.stringify(root)}（dotfiles の作業記録はホーム側に集約）`;
+    notifications.set(root, `${event.kind}の操作後です。${target}。ユーザーへの報告の前に、ここをプロジェクトルートとして context-save スキルを実行し、最新状態を .claude/context.md に保存してください。`);
   }
   if (!notifications.size) return '';
   return JSON.stringify({ hookSpecificOutput: {
