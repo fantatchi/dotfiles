@@ -1,4 +1,4 @@
-# PowerShell の入出力 encoding を UTF-8 (BOM なし) に固定する
+﻿# PowerShell の入出力 encoding を UTF-8 (BOM なし) に固定する
 #
 # Why: Windows デフォルトのコンソール encoding は OEM (日本語環境では CP932/Shift_JIS) で、
 #      UTF-8 出力の子プロセス (git log 等) を CP932 として decode してしまい mojibake が発生する。
