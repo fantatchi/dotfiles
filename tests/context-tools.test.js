@@ -248,3 +248,16 @@ test('excerpt は「残: なし」の entry を完了と同じく後ろに回す
   const out = excerpt(t, '## 進行中の作業\n- 2026-12-02（退避済み）: 残: なし。x\n- 2026-12-01: 続き\n', '進行中の作業', 100);
   assert.equal(out, '- 2026-12-01: 続き\n- 2026-12-02（退避済み）: 残: なし。x\n');
 });
+
+// Windows 側の ~/.claude/context.md は WSL へのリンク。退避でリンクが実ファイルに置き換わらないこと
+test('context.md がリンクでも、リンクを残したまま実体と、実体側の退避先を更新する', t => {
+  const real = project(t, [...fresh, '- 2026-11-28（完了）: 終わった']);
+  const link = project(t, ['- 使わない']);
+  fs.rmSync(link.ctx);
+  fs.symlinkSync(real.ctx, link.ctx);
+  assert.equal(link.run().moved, 1);
+  assert.ok(fs.lstatSync(link.ctx).isSymbolicLink());
+  assert.doesNotMatch(real.read(real.ctx), /終わった/);
+  assert.match(real.read(real.arc), /終わった/);
+  assert.equal(fs.existsSync(link.arc), false);
+});

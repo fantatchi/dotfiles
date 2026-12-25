@@ -163,8 +163,11 @@ function daysBefore(day, n) {
 }
 
 function archive(root, { dryRun = false, today = localToday() } = {}) {
-  const ctxFile = path.join(root, '.claude', 'context.md');
-  const arcFile = path.join(root, '.claude', ARCHIVE_NAME);
+  // Windows 側の context.md は WSL へのリンク。rename はリンク自体を実ファイルに置き換えるので、
+  // 先に実体のパスへ解決し、退避先も実体と同じフォルダに置く（2026-12-24 に置き換わって内容が分かれた）
+  const ctxFile = fs.realpathSync(path.join(root, '.claude', 'context.md'));
+  const arcLink = path.join(path.dirname(ctxFile), ARCHIVE_NAME);
+  const arcFile = fs.existsSync(arcLink) ? fs.realpathSync(arcLink) : arcLink;
   const ctx = readText(ctxFile);
   const range = sectionRange(ctx.lines, WIP);
   const result = { moved: 0, stubbed: 0, kept: 0, stubs_total: 0, old_not_moved: 0, bytes_before: Buffer.byteLength(ctx.raw), bytes_after: Buffer.byteLength(ctx.raw), dry_run: dryRun };
