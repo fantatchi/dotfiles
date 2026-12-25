@@ -1,4 +1,4 @@
-#!/usr/bin/env pwsh
+﻿#!/usr/bin/env pwsh
 # install-mlit-mcp.ps1 - 不動産情報ライブラリ MCP サーバ (chirikuuka/mlit-geospatial-mcp)
 # を Windows にセットアップして Claude Code の user スコープに登録する。
 #
