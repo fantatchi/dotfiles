@@ -134,7 +134,6 @@ Claude Code の `settings.json`・有効化済みプラグイン・このリポ�
 | `claude-code-setup@claude-plugins-official` | Claude Code の自動化（hooks / subagents / skills）推奨構成の提案 |
 | `superpowers@claude-plugins-official` | 実装フローのプロセススキル群（brainstorming / writing-plans / systematic-debugging 等） |
 | `code-simplifier@claude-plugins-official` | 変更済みコードの整理・簡素化 |
-| `prompt-rail@oikon48` | セッション中のプロンプトを一覧するレール（クリックでその位置へ移動） |
 | `claude-security@anthropic-plugin-directory` | Claude Security（コードの脆弱性スキャン・修正パッチの作成） |
 
 セッション中のモデル切り替えは `/model sonnet` などを使用。
