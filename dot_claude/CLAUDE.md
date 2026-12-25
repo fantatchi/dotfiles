@@ -97,6 +97,7 @@ GOをもらってから進める。
 - 捕捉箱（`~/ObsidianVault/00_meta/tasks.md`）: 表示と `[x]` の昇格は SessionStart hook、Done の剪定は `/obsidian-daily` の作成時（専用スキルは無い）。「TODO として残して」等は `shared/tasks-format.md` に沿って Inbox へ直接書く。プロジェクトの残タスクは捕捉箱ではなく `.claude/tasks.md`
 - 朝会の業務報告（前営業日の会社分（ks-kentem・kentem-*）を、リポジトリ別・Issue 別に時刻つきで並べる）=`/ks-standup`（手動専用。`[YYYY-MM-DD]`）
 - レビュー: git 差分の単発レビュー=`/codex:adversarial-review`（別モデルの目）。差分の外との整合（呼び出し元・同じ処理の別箇所・仕様・テスト）を Gemini に見させる=`/agy-review`（手動専用。会社リポジトリは送る前に確認）。自作のレビュー系スキルはいずれも読取専用。修正まで回すなら組み込みの `/code-review --fix` か `/simplify`。`superpowers:requesting-code-review` / `receiving-code-review` は superpowers の実装フローを通した時のみ使う
+- 作る前に、計画・設計・方針を質問で詰める=`/grill`（手動専用。`[テーマ | ファイル | Issue 番号]`。コード以外にも使う）
 - superpowers の設計・計画フロー（brainstorming / writing-plans など）は、複数ファイルにまたがる新機能か、要件が曖昧な作業のときだけ使う。小さな修正・調査・質問・手順が決まっている作業では起動しない
 - スキル作成・編集: `skill-creator:skill-creator`（プラグイン側。ひな形生成 + eval で description の trigger 精度を実測できる）。`superpowers:writing-skills` は使わない。方法論は下記「新スキルの追加・削除・拡張」が正
 - 振り返り: セッションの知見を CLAUDE.md・スキルへ戻す=`/session-review` / 週次点検（CLAUDE.md 監査とモデル変更時の見直し・memory の陳腐化・スキルの利用実績・判断メモ圧縮の自動適用・許可の摩擦）=`/harness-audit`（`memo` で判断メモ圧縮だけ。週次の通知は hook が出す）（いずれも手動専用）
