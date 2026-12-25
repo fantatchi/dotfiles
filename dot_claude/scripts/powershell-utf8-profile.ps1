@@ -44,7 +44,7 @@ if (Test-Path -LiteralPath $claudeWslCacheFile) {
     $claudeWslRoot = (Get-Content -LiteralPath $claudeWslCacheFile -Raw -Encoding UTF8).Trim()
     if ($claudeWslRoot -and (Test-Path -LiteralPath $claudeWslRoot)) {
         $claudeInclude = @(
-            'CLAUDE.md', 'settings.json', 'settings.local.json', 'context.md',
+            'CLAUDE.md', 'settings.json', 'settings.local.json', 'context.md', 'tasks.md', 'handoff.md',
             'agents', 'docs', 'icon', 'scripts', 'skills', 'commands'
         )
         $claudeWinRoot = "$env:USERPROFILE\.claude"

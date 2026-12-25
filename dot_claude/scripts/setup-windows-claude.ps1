@@ -36,6 +36,8 @@ $includeForLink = @(
     'settings.json',
     'settings.local.json',
     'context.md',
+    'tasks.md',
+    'handoff.md',
     'agents',
     'docs',
     'scripts',
