@@ -132,7 +132,6 @@ Claude Code の `settings.json`・有効化済みプラグイン・このリポ�
 | `codex@openai-codex` | Codex CLI 連携（`/codex:review` / `/codex:adversarial-review` / `/codex:rescue`） |
 | `modern-web-guidance@googlechrome` | モダン Web（HTML/CSS/クライアント JS）のベストプラクティス参照 |
 | `claude-code-setup@claude-plugins-official` | Claude Code の自動化（hooks / subagents / skills）推奨構成の提案 |
-| `superpowers@claude-plugins-official` | 実装フローのプロセススキル群。2026-12-25 から無効（時間と費用を減らすため。設計の詰めは `/grill`。戻すなら `settings.json` を `true` に） |
 | `code-simplifier@claude-plugins-official` | 変更済みコードの整理・簡素化 |
 | `claude-security@anthropic-plugin-directory` | Claude Security（コードの脆弱性スキャン・修正パッチの作成） |
 

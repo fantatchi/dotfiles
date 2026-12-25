@@ -161,7 +161,6 @@
     "codex@openai-codex": true,
     "modern-web-guidance@googlechrome": true,
     "claude-code-setup@claude-plugins-official": true,
-    "superpowers@claude-plugins-official": false,
     "code-simplifier@claude-plugins-official": true,
     "claude-security@anthropic-plugin-directory": true
   },
