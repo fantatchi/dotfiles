@@ -170,6 +170,7 @@ Codex も `~/.codex/hooks.json` から同じ `~/.claude/scripts` の `context-in
 | `/session-review` † | セッション振り返り（CLAUDE.md への知見の追記・スキルの洗練）。権限レビューと判断メモ圧縮は 2026-11-11 に外した |
 | `/session-save` | 作業ログ記録とコンテキスト保存をまとめて実行する（アウトプット提案は 2026-11-06 に撤去。リソース化は手動の `/obsidian-resource`） |
 | `/spec-writer` | 仕様書（specification / 設計ドキュメント / requirements / architecture / ADR / C4 / 用語集）の設計・作成・レビューを担うロール変換型スキル（旧 spec-design + dashboard-design を 2026-06 に統合）。読み手別入口・図種選択・ADR 形式・要件レベル語・Diátaxis 4 分類・テンプレ集を内蔵。HTML 補足ページは DADS v2.0.1 準拠（key-color = Blue 固定で JIS X 8341-3 AA 自動充足） |
+| `web-design-proposals` | Web サイト・業務画面のベースデザイン作成、デザイン案の比較提案、既存画面の見た目の調整。公開デザインシステムを希望イメージから選び、日本語フォント前提で作る（文脈で自動発動） |
 
 † = `disable-model-invocation: true`（自動発動しない手動呼び出し専用。コンテキスト注入削減のため、低頻度スキルに適用 2026-07-07）。japanese-doc-style と japanese-article-style はロール変換型のためコマンドでなく文脈で自動発動する（前者は論証を積む文書、後者は一人称の記事）。
 
