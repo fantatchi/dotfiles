@@ -287,7 +287,7 @@ Phase 3 の並列は「各ペルソナが自分の観点で見つけたもの」
 
 ### Phase 6: pending レビューコメント（確認してから作る）
 
-所見をソースと並べて PR の画面で読めるように、GitHub の下書きのレビュー（pending）にする。pending は submit するまで自分にしか見えない。外部への書き込みなので**毎回確認する**（2026-12-11 ユーザー判断）。
+所見をソースと並べて PR の画面で読めるように、GitHub の下書きのレビュー（pending）にする。pending は submit するまで自分にしか見えない。外部への書き込みなので**毎回確認する**（2026-12-11 ユーザー判断）。指摘 0 件でも省かずに聞く（2026-12-25 ユーザー判断）。
 
 1. **AskUserQuestion で「pending を作る / 作らない」を聞く**。作らないなら終了（所見の `## メモ` に「pending: 見送り」）
 2. **自分の pending が既にあれば作らない**: `gh api repos/<owner>/<repo>/pulls/<NNN>/reviews --paginate` の中で `state == "PENDING"` かつ `user.login` が自分（`gh api user -q .login`）のものがあれば、重ねずに「既に pending があります。PR の画面で submit か破棄をしてから再実行してください」と知らせて終了
