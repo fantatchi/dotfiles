@@ -10,7 +10,8 @@
 
 1. **モデル別の公式ページを読む**: 入口は https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices 。冒頭の表から今のモデルのページを開き、前のモデルとの違いを控える。まだページが無ければ、その旨を報告し、前の世代の方針を今のモデルのものとして当てはめない
 2. **指示文の監査は同梱の手順に任せる**: `Skill` ツールで `claude-api` を、引数 `prompt-audit` と下の範囲を付けて呼ぶ。呼べなければ、ユーザーに `/doctor prompt-audit` の入力を頼む（`/doctor` はモデルからは起動できない。2026-12-22 に確認）
-   - 範囲: `~/.claude/CLAUDE.md`、`~/.claude/skills/*/SKILL.md`、今いるプロジェクトの CLAUDE.md、memory の作業規則。`~/.codex/AGENTS.md` と `~/.gemini/AGENTS.md` は Claude 向けではないので、事実の食い違いだけを見る
+   - 範囲: `~/.claude/CLAUDE.md`、今いるプロジェクトの CLAUDE.md、memory の作業規則。`~/.codex/AGENTS.md` と `~/.gemini/AGENTS.md` は Claude 向けではないので、事実の食い違いだけを見る
+   - スキルは既定では含めない（全文で約 250KB あり、毎回は読み切れない。2026-12-28 計測）。Phase 3 でよく使われていたものを最大 3 つ、「見直すスキル」として提案の 1 項目に並べ、選ばれたものだけを適用時に見る。見ていないスキルは「未確認」と書く
    - settings・`.mcp.json`・認証情報は読まない。編集はせず、提案 diff まで
 3. **採否の目安**で絞り、Phase 1 の提案に混ぜて出す
 

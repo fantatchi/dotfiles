@@ -97,13 +97,27 @@ function scan() {
 }
 
 function loadLedger() {
-  try { return JSON.parse(fs.readFileSync(LEDGER, 'utf8')); } catch { return null; }
+  if (!fs.existsSync(LEDGER)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(LEDGER, 'utf8'));
+  } catch (e) {
+    // transcript が消えた後の期間は台帳にしか残らないので、読めないときは上書きせずに止める
+    console.error(`台帳を読めません: ${LEDGER}（${e.message}）。直すか、別名に退避してから再実行してください。`);
+    process.exit(1);
+  }
+}
+
+// 同じ PC の Windows と WSL はホスト名が同じで transcript は別なので、分けて記録する
+function envName() {
+  if (process.platform === 'win32') return `${os.hostname()} (Windows)`;
+  if (/microsoft/i.test(os.release())) return `${os.hostname()} (WSL)`;
+  return os.hostname();
 }
 
 function main() {
   const asJson = process.argv.includes('--json');
   const today = new Date().toISOString().slice(0, 10);
-  const host = os.hostname();
+  const host = envName();
   const { hits, oldest } = scan();
 
   const ledger = loadLedger() || { version: 1, since: oldest || today, machines: {}, skills: {} };
@@ -143,7 +157,7 @@ function main() {
     return;
   }
   console.log(`台帳: ${LEDGER}`);
-  console.log(`観測: ${ledger.since} から ${days} 日 / 記録した PC: ${Object.keys(ledger.machines).join(', ')}`);
+  console.log(`観測: ${ledger.since} から ${days} 日 / 記録した環境（最終集計日）: ${Object.entries(ledger.machines).map(([m, d]) => `${m} ${d}`).join(', ')}`);
   console.log('');
   console.log('skill\t手動専用\tセッション数\t(手動/自動)\t最終使用');
   for (const r of rows.sort((a, b) => a.sessions - b.sessions || a.name.localeCompare(b.name))) {

@@ -18,7 +18,7 @@ if(!since){try{since=fs.readFileSync(H+"/ObsidianVault/00_meta/claude-state.md",
 const t0=Number(since)*1000;let n=0,latest=0;
 for(const f of fs.existsSync(p+"facets")?fs.readdirSync(p+"facets"):[]){
   latest=Math.max(latest,fs.statSync(p+"facets/"+f).mtimeMs);
-  const d=JSON.parse(fs.readFileSync(p+"facets/"+f));let m={};try{m=JSON.parse(fs.readFileSync(p+"session-meta/"+f))}catch{}
+  let d;try{d=JSON.parse(fs.readFileSync(p+"facets/"+f))}catch{console.log(`- 読めない記録: ${f}`);continue}let m={};try{m=JSON.parse(fs.readFileSync(p+"session-meta/"+f))}catch{}
   const st=Date.parse(m.start_time||"");const k=Object.keys(d.friction_counts||{});
   if(!(st>=t0)||!k.length)continue;n++;
   console.log(`- ${m.start_time.slice(0,10)} ${d.session_id} [${k.join(",")}]\n  摩擦: ${d.friction_detail}\n  概要: ${d.brief_summary}`)}
