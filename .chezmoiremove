@@ -39,3 +39,7 @@ AGENTS.md
 .config/systemd/user/linear-sync-weekly.service
 .config/systemd/user/linear-sync-weekly.timer
 .claude/skills/web-design-proposals
+.claude/skills/moomooapi
+.claude/skills/install-moomoo-opend
+.claude/skills/LEGAL_MooMoo_api_cn.md
+.claude/skills/LEGAL_MooMoo_api_en.md
