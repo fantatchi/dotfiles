@@ -18,6 +18,7 @@
 > - この指示書・プロンプトのひな形・固定プロンプト 6 件の正本を chezmoi source に移した（1 節・5-1 節）。chezmoi のリポジトリは公開されている
 > - Muse 一式の配布条件を、ホスト名 `A8` から chezmoi のデータ `muse_host && linux` に変えた（4 節）
 > - 同日、完了通知（ntfy）を止め、完了の確認は results のポーリングだけにした（4-5 節・8 節）。Muse は外からの出来事では起動できず（Webhook は無い、メール受信は未整備）、Muse の環境から ntfy.sh へはプロキシに拒否される（Muse が実行で確認）
+> 追記（2026-12-28）: `context-load` は 12-04 に手動専用の設定を外した（`cd2403a`）。5-1 節・7 節・10 節に残っていた古い説明を、実行ログに合わせて直した
 
 あなた（Muse）の役割は、ユーザーの大まかな指示を受けて a8 に Tailscale 経由で入り、Claude Code / Codex / Antigravity CLI（以下 agy）のうち最適な 1 つを選んで作業させる「司令塔」になることです。
 作業状態は a8 上のプロジェクトにだけ残し、Muse の作業が途中で止まってもユーザーが a8 で続きをできる（逆も同じ）状態をつくります。
@@ -182,13 +183,17 @@ Muse は毎回このひな形に作業内容を入れてプロンプトファイ
 
 プロジェクトに属さない横断スキル（例: `ks-standup`）を `muse-run` で回すときは、実行ホストとして `muse-sandbox` を使い、そのプロジェクトの context-load / save は行わない（スキル側の保存仕様に従う）。2026-11-25 の ks-standup 実行でこの形が動くことを確認済み。
 
-**Claude の `/context-load` が起動しないことがある件（D6）の原因（2026-11-26 に `~/.muse/logs` の Claude のログ 7 件で確認）**: 起動できた回（muse-sandbox 18:04、kabuto 19:03）は、agent が Skill ツールで `context-load` を呼び、`Launching skill: context-load` が返って正常に起動している。起動できなかった回（muse-sandbox 18:11 / 18:21、kabuto 21:45）は、agent が一度も呼んでいない。CLAUDE.md の「手動専用」という表記を読み、呼ぶ前にあきらめていた。つまり、非対話モードでは呼べば起動する。そこで Claude 向けには、下のひな形の 1 で「手動専用と書かれていても必ず呼ぶ」と明示する（この書き方で揺れが消えるかは未確認。次の数回の実行で確かめ、報告する）。それでも起動しなかった回は、`SKILL.md` を直接読む方式で代替してよい。ただし、代替したことを報告に書く。
+**Claude の `/context-load` が起動しないことがある件（D6）の原因（2026-11-26 に `~/.muse/logs` の Claude のログ 7 件で確認）**: 起動できた回（muse-sandbox 18:04、kabuto 19:03）は、agent が Skill ツールで `context-load` を呼び、`Launching skill: context-load` が返って正常に起動している。起動できなかった回（muse-sandbox 18:11 / 18:21、kabuto 21:45）は、agent が一度も呼んでいない。CLAUDE.md の「手動専用」という表記を読み、呼ぶ前にあきらめていた。そこで、ひな形の 1 で「必ず呼ぶ」と明示した。
+
+**その後の経過（2026-12-28 に `~/.muse/logs` で確認）**: 11-29〜12-04 は、呼んでも `cannot be used with Skill tool due to disable-model-invocation` で拒否される回が続いた（ログ 36 件）。`disable-model-invocation: true`（手動専用）のスキルは、非対話モードでは呼べないものとして扱う（11-26〜11-28 は同じ設定で起動していたので、Claude Code の版で変わりうる）。`context-load` は 12-04 にこの設定を外し（`cd2403a`）、12-05 以降の拒否は 0 件、起動は 217 件。`context-save`・`session-save` も手動専用ではない。無人で使うスキルには、この設定を付けない。
+
+それでも起動しなかった回は、`SKILL.md` を直接読む方式で代替してよい。ただし、代替したことを報告に書く。
 
 ```
 あなたは a8 上のプロジェクト <project> で作業する。この作業は Muse（遠隔の司令塔）から依頼されたもので、ユーザーは同席していない。
 
 1. 最初に <context-load の起動> を実行し、前回の状態・作業キュー・引き継ぎメモを把握する。
-   （Claude の場合はここに次の 1 文を足す: 「Skill ツールで context-load を呼ぶこと。CLAUDE.md で手動専用と書かれていても、このセッションでは起動できるので必ず呼ぶ。context-save / session-save も同じ」）
+   （Claude の場合はここに次の 1 文を足す: 「Skill ツールで context-load を必ず呼ぶこと。context-save / session-save も同じ」）
 2. 依頼: <ユーザーの指示を具体化したもの。完了の条件も書く>
 3. 区切り（方針決定・コミット・30 分程度の作業）ごとに <context-save の起動> で状態を保存する。
 4. 依頼を終えたら <session-save の起動> で作業ログと状態を保存する。
@@ -237,11 +242,11 @@ agy の役割は、受け入れテストと実際の運用結果を見てユー�
 
 構築の最後に、テスト用プロジェクト `~/work/muse-sandbox` で次をすべて実行し、結果（実行出力）をユーザーに報告する。「実行して確認した」ものと「読んで推論した」ものを分けて書くこと。
 
-**2026-11-25 の実施結果**: 1 は合格。2 は 3 agent とも合格（詳細は報告書）。未確認だった 3 点の答えは — (a) `claude -p` の `/context-load` は起動する（ただし 5-1 の揺れの注記あり）、(b) agy はスラッシュ起動できず SKILL.md 読み取り方式が正解、(c) SessionStart hook は非対話でも動く（ログに hook_started / hook_response）。3 と 4 は「実行中に tmux セッションとロック保持が見えること」「agent 間の相互引き継ぎ」は実行で確認したが、ユーザー本人が a8 で attach する操作と、ユーザーのローカル `/context-save` からの再開は未実施（ユーザーが 2026-11-26 までに試す予定）。5 は合格（flock・対話プロセスの両方で終了コード 75）。6 は合格し、GO を受けての削除実行まで一往復を完了した。
+**2026-11-25 の実施結果**: 1 は合格。2 は 3 agent とも合格（詳細は報告書）。未確認だった 3 点の答えは — (a) `claude -p` の `/context-load` は起動する（その後 11-29〜12-04 は拒否され、手動専用の設定を外して解消した。5-1 節）、(b) agy はスラッシュ起動できず SKILL.md 読み取り方式が正解、(c) SessionStart hook は非対話でも動く（ログに hook_started / hook_response）。3 と 4 は「実行中に tmux セッションとロック保持が見えること」「agent 間の相互引き継ぎ」は実行で確認したが、ユーザー本人が a8 で attach する操作と、ユーザーのローカル `/context-save` からの再開は未実施（ユーザーが 2026-11-26 までに試す予定）。5 は合格（flock・対話プロセスの両方で終了コード 75）。6 は合格し、GO を受けての削除実行まで一往復を完了した。
 
 1. **疎通**: 3 節の完了条件
 2. **スキルの非対話起動**: 3 agent それぞれで `context-load` → 小さなファイル変更 → `context-save` が通るか。特に次の 3 点は未確認なので確かめる
-   - `context-load` は「ユーザーが打ったときだけ動く」設定（`disable-model-invocation: true`）になっている。`claude -p` のプロンプト内の `/context-load` で起動するか
+   - `claude -p` のプロンプト内の `/context-load` で起動するか（検証時は手動専用の設定だった。12-04 に外した）
    - agy でスキルを起動する書式（`/context-load` か、名前で指示すれば足りるか）。スキルが見えることは確認済み。起動できない場合は、スキル本文 `~/.agents/skills/<name>/SKILL.md` を読んで従うよう指示する方式に切り替える
    - 非対話モードで SessionStart の hook（`.claude/context.md` を自動注入する仕組み）が動くか
 3. **ローカルへの引き継ぎ**: Muse の実行を途中で止め、ユーザーが a8 で `tmux attach -t muse-muse-sandbox` で様子を見られること、ローカルの `/context-load` で続きが分かること
@@ -279,7 +284,6 @@ agy の役割は、受け入れテストと実際の運用結果を見てユー�
 - 受け入れテスト 3・4 のユーザー実操作分（a8 での `tmux attach`、ローカル `/context-save` からの再開）
 - Windows のスリープの確認（WSL のアイドル停止は対策済み。2026-11-25 の banner exchange timeout が WSL の更新前か後かは不明）
 - `muse-usage` への Claude の `rate_limit_event`（five_hour / seven_day utilization）の取り込み
-- 5-1 節で直したひな形で、Claude の context-load が毎回起動するかを数回の実行で確かめる
 - 小さな点: `muse-run` が対話中の agent を見つけるのは、プロジェクトの直下で動いているときだけ。サブフォルダの中で動いている agent は見逃す（`readlink` の結果が `$projdir` または `$projdir/` で始まるかで判定すれば直る）
 
 済んだもの（v3 で 10 節から外した）: 古いクローン `~/work/dotfiles` の削除（2026-11-26。未 push のコミット・変更・stash が無いことを確かめてから削除。`~/work` のプロジェクトは 1 つ減る）、`muse` への `tag:muse` の付与と ACL の絞り込み（2026-11-26。全許可の行を「`autogroup:member` → 全機器」と「`tag:muse` → `tag:a8:22`」の 2 本に置き換え、保存時の検査も入れた。リモートデスクトップ・Windows からの SSH・Muse から追加認証なしの SSH の 3 つをユーザーが確認）、dotfiles のスクリプトの commit・push（`76f36f4`）、D6 の原因の特定（5-1 節）、WSL のアイドル停止の対策（3-2 節）

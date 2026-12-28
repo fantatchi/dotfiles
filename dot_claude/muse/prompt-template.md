@@ -21,8 +21,8 @@ a8 の `~/.claude/muse/prompt-template.md`（このファイル）が正本。�
 ## agent 別の差し替え
 
 - **Claude**: `<context-load の起動>` = `/context-load`。手順 1 に必ず次の 1 文を足す:
-「Skill ツールで context-load を呼ぶこと。CLAUDE.md で手動専用と書かれていても、このセッションでは起動できるので必ず呼ぶ。context-save / session-save も同じ」
-（この 1 文が無いと、agent が呼ぶ前にあきらめる揺れ＝D6 が再発する）
+「Skill ツールで context-load を必ず呼ぶこと。context-save / session-save も同じ」
+（agent が呼ばずに進めるのを防ぐため。D6 の原因だった手動専用の設定は 2026-12-04 に外した）
 - **Codex**: 起動書式は `$context-load` / `$context-save` / `$session-save`
 - **agy**: スラッシュ起動はできない。「`~/.agents/skills/context-load/SKILL.md` を読んでその手順に従う」と書く（context-save / session-save も同様に SKILL.md 読み取り方式）
 
