@@ -22,7 +22,7 @@ description: Web サイト・LP・Web サービス・業務画面の見た目を
 画面の種類でも分ける:
 
 - **業務・ツール系**（管理画面、申請、ダッシュボード等）: 判定表の引き出しをそのまま土台にする。
-- **サイト・LP系**（会社、店舗、採用、ブログ等）: 先に「サイト・LPで先に決めること」を決める。引き出しは部品と読みやすさの下敷きに使う。
+- **サイト・LP系**（会社、店舗、採用、ブログ等）: 先に「サイト・LPで先に決めること」を決める。引き出しは部品と読みやすさの下敷きに使う。一休のようにサイト向けのものは、写真・余白・書体の方向決めにも使う。
 
 どの依頼でも共通:
 
@@ -115,7 +115,7 @@ description: Web サイト・LP・Web サービス・業務画面の見た目を
 
 | 用途 | 文字サイズ | 行高 |
 |---|---|---|
-| 読み物の本文 | 16px以上 | 1.6〜1.75 |
+| 読み物の本文 | 16px以上 | 1.6以上（目安は1.75まで） |
 | 業務UIの説明文 | 14〜16px | 1.5以上 |
 | 表のセル | 14px | 1.3〜1.5 |
 | 1行のボタンやラベル | 14px以上 | 1.0〜1.3 |
@@ -126,7 +126,7 @@ description: Web サイト・LP・Web サービス・業務画面の見た目を
 
 - 字間: 日本語に負のletter-spacingを当てない。本文は0〜0.02em
 - ウェイト: 既定は400／700。配信する書体がその太さを持つなら、500や600もそのまま使う。持たないなら、450は400、600と650は700に丸め、550は役割で決める（強調なら700、地の文なら400）
-- 書体の並び: 末尾に `sans-serif` を必ず置く（Androidにはヒラギノも游ゴシックもない）。游ゴシックはWindowsで細く見えるので、`@font-face` の `local("Yu Gothic Medium")` でMediumを当てる
+- 書体の並び: 末尾に総称名を必ず置く。ゴシックは `sans-serif`、明朝は `serif`（Androidにはヒラギノも游書体もない）。游ゴシックはWindowsで細く見えるので、`@font-face` の `local("Yu Gothic Medium")` でMediumを当てる
 - 斜体・全大文字ラベルは日本語にないので、太さと色で置き換える
 - 1行の長さ: 読み物は全角40字程度まで
 - 折り返し: `<html lang="ja">` を付け、見出しに `word-break: auto-phrase` を当てる（文節で折る。`lang` がないと効かない）。SafariとFirefoxは未対応（2026-12確認）なので、大事な見出しは文節の間に `<wbr>` を入れ、`word-break: keep-all` を `auto-phrase` の前の行に書く（未対応のブラウザは keep-all を使う）。長い英数字やURLには `overflow-wrap: anywhere`
@@ -212,13 +212,13 @@ description: Web サイト・LP・Web サービス・業務画面の見た目を
 
 ### 一休（格式・和の上質さ）
 - 原則: 上質な体験に没頭できるデザイン。「粋」「クリア」「信頼感」【公式】
-- 書体: 基本はゴシック。上品さを出したい見出しやキャッチだけ明朝【公式】。明朝の並びは末尾を `serif` にする
-- 文字: 基準14px、見出し16〜28px、ウェイト400／700。行高は本文1.6、上質さを訴求する文章1.8、見出し1.4【公式】。本文は16px、公式で10〜12pxの注記やラベルは14pxに上げる。1.8は最低ラインの範囲を超えるが、短い訴求文に限って使う【解釈】
+- 書体: 基本はゴシック。上品さを出したい見出しやキャッチだけ明朝【公式】
+- 文字: 基準14px、見出し16〜28px、ウェイト400／700。行高は本文1.6、上質さを訴求する文章1.8、見出し1.4【公式】。本文は16px、公式で10〜12pxの注記やラベルは14pxに上げる。1.8は短い訴求文に使う【解釈】
 - 余白: 4の倍数で十分に取る。スマホの左右は16px【公式】
-- 形: 角丸はラベル2・画像4・カードやボタンや入力欄6px。連続するボタンや円形を除き、大きい角丸は避ける。影は控えめ、罫線は主張の少ない太さと色【公式】。入力欄の枠は最低ラインの3:1を優先する【解釈】
+- 形: 角丸はラベル2・クリックできる画像4・カードやボタンや入力欄6px。連続するボタンや円形を除き、大きい角丸は避ける。影は控えめ、罫線は主張の少ない太さと色【公式】。入力欄の枠は最低ラインの3:1を優先する【解釈】
 - 写真: 大きく使う。施設の写真は引きで撮り、文字を重ねず合成もしない。バナーやLPの素材写真には文字を重ねてよい【公式】
 - 利用条件: 読んだページには記載が見当たらない（2026-12-29）。考え方と数値だけ借りる
-- やらない: イラストの多用【公式】、サービスごとのブランド色の流用
+- やらない: イラスト（できるだけ使わない）【公式】、サービスごとのブランド色の流用
 
 ## 撮影と計測
 
@@ -233,13 +233,14 @@ env -u DISPLAY -u WAYLAND_DISPLAY timeout 20 "$B" --no-sandbox --disable-gpu --h
 - `env -u DISPLAY -u WAYLAND_DISPLAY` は省かない。省くと、WSLの画面表示（WSLg）の応答待ちで数十秒止まることがある。
 - 開くのは自分で作ったローカルのHTMLだけにする（`--no-sandbox` のため）。
 - 先に `fc-list ':lang=ja'` を確かめる。0件だと日本語が□になるので、Windowsの `NotoSansJP-VF.ttf` と `YuGoth*.ttc` を `~/.local/share/fonts` へ写す。
-- この環境で見えるのはNoto Sans JPと游ゴシックだけ。ヒラギノなど他の書体の見え方は「未確認」と書く。
+- 明朝を使う案は、先に `fc-match "Yu Mincho:lang=ja"` が `yumin.ttf` を返すか確かめる。返さないとエラーも□も出ずにゴシックで描かれる。そのときはWindowsの `yumin.ttf` と `yumindb.ttf`（太字用）を同じ場所へ写し、`fc-cache -f` を実行する。`serif` だけの指定はゴシックになるので、`"Yu Mincho"` を並びに入れる（2026-12-29確認）。
+- この環境で見えるのはNoto Sans JP・游ゴシック・游明朝だけ。ヒラギノなど他の書体の見え方は「未確認」と書く。
 
 測るもの（画面を撮るだけで済ませない）:
 
 - コントラスト比: 使っている文字色と背景色の組すべて、入力欄の枠、アイコン、フォーカス、hoverやエラーの状態。トークンの値から計算する。半透明は背後と合成した色で計算する
 - はみ出し: 幅320pxで `document.documentElement.scrollWidth <= clientWidth`（ページ内のスクリプトで書き出し、`--dump-dom` で読む）
-- 拡大: 文字を200%にして、欠けや重なりがないか
+- 拡大: 200%で欠けや重なりがないか。ページ全体の拡大は、撮影コマンドの幅を半分にし（1280なら640）、`--force-device-scale-factor=2` を足して撮る。文字だけの拡大は、文字サイズを `rem` で書いたうえで、確認用の写しに `html{font-size:200%}` を足して撮る（`px` の文字は大きくならない）
 
 ## 完了前チェック
 
@@ -263,7 +264,7 @@ env -u DISPLAY -u WAYLAND_DISPLAY timeout 20 "$B" --no-sandbox --disable-gpu --h
 
 - Apple HIG: https://developer.apple.com/design/human-interface-guidelines/design-principles 、文字は同 `/typography`
 - Material Design 3: https://m3.material.io/
-- IBM Carbon: 文字 https://carbondesignsystem.com/elements/typography/type-sets/ 、表 https://www.carbondesignsystem.com/components/data-table/style/
+- IBM Carbon: 文字 https://www.carbondesignsystem.com/building-blocks/foundations/typography/type-sets 、表 https://www.carbondesignsystem.com/building-blocks/core/components/data-table/specifications
 - SmartHR: 文字 https://smarthr.design/products/design-tokens/typography/ 、角丸は同 `/products/design-tokens/radius/`、游ゴシック https://smarthr.design/basics/typography/website/ 、利用条件 https://smarthr.design/terms/
 - Shopify Polaris: https://shopify.dev/docs/api/polaris 、旧トークン https://github.com/Shopify/polaris-react-archive/tree/HEAD/polaris-tokens/src/themes/base 、利用条件は同リポジトリの `LICENSE.md`
 - freee vibes: https://github.com/freee/vibes/blob/HEAD/docs/Design/Readme.stories.mdx 、文字は同リポジトリの `dist/constants/Font.js`
