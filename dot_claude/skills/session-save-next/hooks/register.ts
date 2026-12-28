@@ -23,9 +23,11 @@ export const register: Register = on => {
     $.clock.after(300, () => {
       void (async () => {
         try {
+          // /exit が効くのは端末だけ。アプリや VS Code の拡張では選択肢に出さない
+          const isTerminal = (await $.session.surfaces()).includes('terminal')
           const answer = await $.ui.ask('セッションを保存しました。この後どうしますか？', {
             header: '保存後',
-            options: [CONTINUE, EXIT, STAY],
+            options: isTerminal ? [CONTINUE, EXIT, STAY] : [CONTINUE, STAY],
           })
           if (answer === CONTINUE) {
             await $.command.run({ command: 'clear' })
