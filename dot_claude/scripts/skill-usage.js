@@ -19,6 +19,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const HOME = os.homedir();
 const PROJECTS = path.join(HOME, '.claude', 'projects');
@@ -27,6 +28,7 @@ const VAULT_PROBE = path.join(HOME, 'ObsidianVault', '.obsidian');
 const LEDGER = fs.existsSync(VAULT_PROBE)
   ? path.join(HOME, 'ObsidianVault', '00_meta', 'skill-usage.json')
   : path.join(HOME, '.claude', 'state', 'skill-usage.json');
+const DOTFILES = path.join(HOME, '.local', 'share', 'chezmoi');
 const EXCLUDE = new Set(['shared', 'synced']);
 const CMD_RE = /<command-name>\/([A-Za-z0-9:_-]+)<\/command-name>/g;
 
@@ -114,6 +116,17 @@ function envName() {
   return os.hostname();
 }
 
+// スキルが dotfiles に追加された日（改名はさかのぼる）。履歴を読めない環境では null
+function addedDate(name) {
+  try {
+    const out = execFileSync('git', ['-C', DOTFILES, 'log', '--follow', '--diff-filter=A', '--format=%as', '--',
+      `dot_claude/skills/${name}/SKILL.md`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.trim().split('\n').at(-1) || null;
+  } catch { return null; }
+}
+
+const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+
 function main() {
   const asJson = process.argv.includes('--json');
   const today = new Date().toISOString().slice(0, 10);
@@ -123,6 +136,19 @@ function main() {
   const ledger = loadLedger() || { version: 1, since: oldest || today, machines: {}, skills: {} };
   if (oldest && oldest < ledger.since) ledger.since = oldest;
   ledger.machines[host] = today;
+  // 観測開始は環境ごとに違う。全体の since（最も古い環境）で判断すると、新しい環境やスキルの観測を長く見積もる
+  const envSince = (ledger.env_since ??= {});
+  const start = oldest || today;
+  if (!envSince[host] || start < envSince[host]) envSince[host] = start;
+  const latestStart = Object.values(envSince).sort().at(-1);
+  const added = (ledger.added ??= {});
+  const skills = userSkills();
+  for (const { name } of skills) {
+    if (!added[name]) {
+      const d = addedDate(name);
+      if (d) added[name] = d;
+    }
+  }
   for (const [skill, sessions] of Object.entries(hits)) {
     // sessions[sid] = { d: 最終日付, k: 起動種別（m=手動 / a=自動）}
     const dst = (ledger.skills[skill] ??= { sessions: {} });
@@ -139,12 +165,14 @@ function main() {
   fs.writeFileSync(tmp, JSON.stringify(ledger, null, 1) + '\n');
   fs.renameSync(tmp, LEDGER);
 
-  const days = Math.round((Date.parse(today) - Date.parse(ledger.since)) / 86400000);
-  const rows = userSkills().map(({ name, manual }) => {
+  const days = daysBetween(ledger.since, today);
+  const rows = skills.map(({ name, manual }) => {
     const s = ledger.skills[name];
     const recs = s ? Object.values(s.sessions) : [];
     return {
       name, manualOnly: manual,
+      added: added[name] || null,
+      observedDays: added[name] ? daysBetween([added[name], latestStart].sort().at(-1), today) : null,
       sessions: recs.length,
       manualRuns: recs.filter(r => r.k.includes('m')).length,
       autoRuns: recs.filter(r => r.k.includes('a')).length,
@@ -153,15 +181,16 @@ function main() {
   });
 
   if (asJson) {
-    console.log(JSON.stringify({ ledger: LEDGER, since: ledger.since, days, machines: Object.keys(ledger.machines), rows }, null, 1));
+    console.log(JSON.stringify({ ledger: LEDGER, since: ledger.since, days, machines: ledger.machines, env_since: envSince, rows }, null, 1));
     return;
   }
   console.log(`台帳: ${LEDGER}`);
   console.log(`観測: ${ledger.since} から ${days} 日 / 記録した環境（最終集計日）: ${Object.entries(ledger.machines).map(([m, d]) => `${m} ${d}`).join(', ')}`);
+  console.log(`環境ごとの観測開始: ${Object.entries(envSince).map(([m, d]) => `${m} ${d}`).join(', ')}`);
   console.log('');
-  console.log('skill\t手動専用\tセッション数\t(手動/自動)\t最終使用');
+  console.log('skill\t手動専用\tセッション数\t(手動/自動)\t最終使用\t追加日\t観測日数');
   for (const r of rows.sort((a, b) => a.sessions - b.sessions || a.name.localeCompare(b.name))) {
-    console.log(`${r.name}\t${r.manualOnly ? 'yes' : '-'}\t${r.sessions}\t(${r.manualRuns}/${r.autoRuns})\t${r.last ?? '-'}`);
+    console.log(`${r.name}\t${r.manualOnly ? 'yes' : '-'}\t${r.sessions}\t(${r.manualRuns}/${r.autoRuns})\t${r.last ?? '-'}\t${r.added ?? '不明'}\t${r.observedDays ?? '不明'}`);
   }
 }
 

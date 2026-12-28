@@ -73,8 +73,8 @@ Phase 1: CLAUDE.md 監査
 Phase 2: memory の陳腐化
   - reference_xxx.md: 本文の `scripts/foo.sh` が存在しない → 削除 or 更新
 
-Phase 3: スキルの利用実績（観測 N 日・環境ごとの最終集計日）
-  - foo-skill: 0 回 → 撤去候補（参考）
+Phase 3: スキルの利用実績（環境ごとの最終集計日）
+  - foo-skill: 0 回（観測 N 日）→ 撤去候補（参考）
   - 消し残し: .claude/skills/foo → 削除
 
 Phase 5: 許可の摩擦
