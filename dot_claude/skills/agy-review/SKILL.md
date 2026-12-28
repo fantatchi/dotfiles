@@ -26,11 +26,12 @@ allowed-tools: Read, Grep, Bash(git:*), Bash(gh:*), Bash(bash:*), AskUserQuestio
 
 - 問い: 「<repo 名> の差分と関連ファイルを、個人の Google アカウント経由で agy（Gemini）に送ってよいですか？」
 - 「送らない」なら、ここで終える
+- 「送る」と答えたときだけ、3 節のコマンドの先頭の引数に `--company-approved` を付ける。付けないとスクリプトが何も送らずに終了コード 4 で止まる（確認を飛ばしたときの歯止め。2026-12-28 追加）。4 が返ったら、自分の判断で付け直さず、この節の確認に戻る。前回の承認は次の実行に使い回さない
 
 ## 3. agy を実行する
 
 ```bash
-bash ~/.claude/skills/agy-review/scripts/run-agy-review.sh <repo> <base> <head> [<context>]
+bash ~/.claude/skills/agy-review/scripts/run-agy-review.sh [--company-approved] <repo> <base> <head> [<context>]
 ```
 
 - `run_in_background: true` で実行し、完了の通知を待つ（数分かかる）
