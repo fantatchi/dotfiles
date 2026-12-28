@@ -8,7 +8,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, Skill
 
 # Harness Audit: 週次点検
 
-周期で回す点検をまとめたもの。セッション単位の振り返り（CLAUDE.md への知見の追記・スキルの洗練）は `/session-review` が担当する。
+周期で回す点検をまとめたもの。
 
 ## 起動と実行範囲
 

@@ -103,7 +103,7 @@ context.md の `## 判断メモ` に書いた項目のうち、以下のいず�
 
 ## ステアリング手法の採否方針（外部ガイド適用の記録）
 
-Anthropic 記事「Steering Claude Code: skills, hooks, rules, subagents and more」を 2026-06-22 に差分適用した際、本環境（個人グローバル `~/.claude/` 運用・非モノレポ・WSL+Windows 二重・chezmoi 管理）で**採らないと確定した手法**を記録する（将来の audit / session-review が再提案しないように）。
+Anthropic 記事「Steering Claude Code: skills, hooks, rules, subagents and more」を 2026-06-22 に差分適用した際、本環境（個人グローバル `~/.claude/` 運用・非モノレポ・WSL+Windows 二重・chezmoi 管理）で**採らないと確定した手法**を記録する（将来の audit が再提案しないように）。
 
 - **`paths:` scoped Rules — 不採用**。グローバル運用ではリポジトリ相対の安定パスが無く機能しない。settings 二層 + chezmoi 境界に第三の層を足し保守が悪化する。条件付きロードは Skill（invoke 時ロード）か docs 参照に統一する。
 - **サブディレクトリ CLAUDE.md / `claudeMdExcludes` — 不採用**。モノレポ向けで対象が存在しない。

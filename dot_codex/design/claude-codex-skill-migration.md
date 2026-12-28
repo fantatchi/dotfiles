@@ -2,7 +2,7 @@
 
 ## 対象
 
-Codex へ移行する Skill は `context-load`、`context-save`、`session-save`、`obsidian-log`、`obsidian-resource`、`session-review`、`spec-writer`、`multi-persona-review`、`pr-review` の 9 個とする。`obsidian-daily` と `obsidian-mail` は Claude 専用で維持する。Windows 配備では固定リストを持たず、`~/.agents/skills/*/SKILL.md` を自動検出する。
+Codex へ移行する Skill は `context-load`、`context-save`、`session-save`、`obsidian-log`、`obsidian-resource`、`spec-writer`、`multi-persona-review`、`pr-review` の 8 個とする（`session-review` は 2026-12-28 に撤去）。`obsidian-daily` と `obsidian-mail` は Claude 専用で維持する。Windows 配備では固定リストを持たず、`~/.agents/skills/*/SKILL.md` を自動検出する。
 
 ## 状態共有
 

@@ -6,10 +6,8 @@
 .agents/skills/shared
 .agents/skills/obsidian-daily
 .agents/skills/obsidian-mail
-.claude/skills/session-review/references/permission-review.md
-.claude/skills/session-review/references/memo-compaction.md
-.agents/skills/session-review/references/permission-review.md
-.agents/skills/session-review/references/memo-compaction.md
+.claude/skills/session-review
+.agents/skills/session-review
 .claude/skills/discernment-nudge
 .agents/skills/discernment-nudge
 .agents/skills/documentation-writer
